@@ -100,9 +100,9 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         let d = profondita(v, &mappa);
         let mut riga = Riga::new(vec![
             format!("{} {}", v.codice, v.descrizione).into(),
-            if prev == 0 { colorata("0,00", Color32::from_rgb(120, 120, 120)) } else { cella_eur(prev) },
+            if prev == 0 { colorata("0,00", pal().muto) } else { cella_eur(prev) },
             if cons == 0 {
-                colorata("0,00", Color32::from_rgb(120, 120, 120))
+                colorata("0,00", pal().muto)
             } else if cons > prev && prev > 0 {
                 colorata(format_eur(cons), ROSSO)
             } else {

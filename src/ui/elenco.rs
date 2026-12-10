@@ -4,10 +4,6 @@
 use super::*;
 use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke};
 
-pub const RIGA: Color32 = Color32::from_rgb(255, 252, 226);
-pub const SELEZIONE: Color32 = Color32::from_rgb(243, 203, 52);
-pub const LINEA: Color32 = Color32::from_rgb(230, 224, 190);
-pub const TESTO: Color32 = Color32::from_rgb(30, 30, 30);
 pub const ALTEZZA: f32 = 21.0;
 const ALTEZZA_TESTATA: f32 = 22.0;
 
@@ -128,18 +124,18 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
         // testata
         let (r, _) = ui.allocate_exact_size(vec2(tot_w, ALTEZZA_TESTATA), Sense::hover());
         let p = ui.painter();
-        p.rect_filled(r, 0.0, Color32::from_rgb(244, 244, 244));
-        p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0_f32, Color32::from_rgb(190, 190, 190)));
+        p.rect_filled(r, 0.0, pal().testata);
+        p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0_f32, pal().bordo2));
         let mut x = r.left();
         for (c, w) in cols.iter().zip(&larghezze) {
             let cella = Rect::from_min_size(pos2(x, r.top()), vec2(*w, ALTEZZA_TESTATA));
             let pc = p.with_clip_rect(cella.intersect(ui.clip_rect()));
             if c.dx {
-                testo(&pc, pos2(cella.right() - 4.0, cella.center().y), Align2::RIGHT_CENTER, &c.titolo, TESTO, false);
+                testo(&pc, pos2(cella.right() - 4.0, cella.center().y), Align2::RIGHT_CENTER, &c.titolo, pal().testo, false);
             } else {
-                testo(&pc, pos2(cella.left() + 4.0, cella.center().y), Align2::LEFT_CENTER, &c.titolo, TESTO, false);
+                testo(&pc, pos2(cella.left() + 4.0, cella.center().y), Align2::LEFT_CENTER, &c.titolo, pal().testo, false);
             }
-            p.line_segment([cella.right_top() + vec2(0.0, 3.0), cella.right_bottom() - vec2(0.0, 3.0)], Stroke::new(1.0_f32, Color32::from_rgb(214, 214, 214)));
+            p.line_segment([cella.right_top() + vec2(0.0, 3.0), cella.right_bottom() - vec2(0.0, 3.0)], Stroke::new(1.0_f32, pal().bordo));
             x += *w;
         }
 
@@ -149,23 +145,23 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
                 let riga = &righe[i];
                 let (r, risp) = ui.allocate_exact_size(vec2(tot_w, ALTEZZA), Sense::click());
                 let sfondo = if sel == Some(i) {
-                    SELEZIONE
+                    pal().sel_bg
                 } else if let Some(s) = riga.sfondo {
                     s
                 } else if risp.hovered() {
-                    Color32::from_rgb(255, 245, 190)
+                    pal().hover
                 } else {
-                    RIGA
+                    pal().pannello
                 };
                 let p = ui.painter();
                 p.rect_filled(r, 0.0, sfondo);
-                p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0_f32, LINEA));
+                p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0_f32, pal().traccia));
                 let mut x = r.left();
                 for (k, (c, w)) in cols.iter().zip(&larghezze).enumerate() {
                     let cella = Rect::from_min_size(pos2(x, r.top()), vec2(*w, ALTEZZA));
                     if let Some(cl) = riga.celle.get(k) {
                         let pc = p.with_clip_rect(cella.intersect(ui.clip_rect()));
-                        let colore = cl.colore.unwrap_or(TESTO);
+                        let colore = cl.colore.unwrap_or(pal().testo);
                         let f = cl.forte || riga.forte;
                         if c.dx {
                             testo(&pc, pos2(cella.right() - 4.0, cella.center().y), Align2::RIGHT_CENTER, &cl.t, colore, f);
@@ -188,13 +184,13 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
         if let Some(pie) = piede {
             let (r, _) = ui.allocate_exact_size(vec2(tot_w, ALTEZZA + 2.0), Sense::hover());
             let p = ui.painter();
-            p.rect_filled(r, 0.0, Color32::from_rgb(244, 244, 244));
-            p.line_segment([r.left_top(), r.right_top()], Stroke::new(1.0_f32, Color32::from_rgb(190, 190, 190)));
+            p.rect_filled(r, 0.0, pal().testata);
+            p.line_segment([r.left_top(), r.right_top()], Stroke::new(1.0_f32, pal().bordo2));
             let mut x = r.left();
             for (k, (c, w)) in cols.iter().zip(&larghezze).enumerate() {
                 let cella = Rect::from_min_size(pos2(x, r.top()), vec2(*w, ALTEZZA + 2.0));
                 if let Some(cl) = pie.celle.get(k) {
-                    let colore = cl.colore.unwrap_or(TESTO);
+                    let colore = cl.colore.unwrap_or(pal().testo);
                     let pc = p.with_clip_rect(cella.intersect(ui.clip_rect()));
                     if c.dx {
                         testo(&pc, pos2(cella.right() - 4.0, cella.center().y), Align2::RIGHT_CENTER, &cl.t, colore, true);
@@ -214,24 +210,24 @@ pub fn schede(ui: &mut Ui, corrente: &mut usize, nomi: &[&str]) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         for (i, n) in nomi.iter().enumerate() {
-            let galley = ui.painter().layout_no_wrap(n.to_string(), FontId::proportional(13.0), TESTO);
+            let galley = ui.painter().layout_no_wrap(n.to_string(), FontId::proportional(13.0), pal().testo);
             let dim = galley.size() + vec2(16.0, 8.0);
             let (r, risp) = ui.allocate_exact_size(dim, Sense::click());
             let attiva = *corrente == i;
             let p = ui.painter();
             let fondo = if attiva {
-                Color32::WHITE
+                pal().pannello
             } else if risp.hovered() {
-                Color32::from_rgb(240, 240, 240)
+                pal().hover
             } else {
-                Color32::from_rgb(228, 228, 228)
+                pal().testata
             };
             p.rect_filled(r, 0.0, fondo);
-            p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, Color32::from_rgb(190, 190, 190)));
+            p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, pal().bordo2));
             if attiva {
-                p.line_segment([r.left_bottom() + vec2(1.0, 0.0), r.right_bottom() - vec2(1.0, 0.0)], Stroke::new(2.0_f32, Color32::WHITE));
+                p.line_segment([r.left_bottom() + vec2(1.0, 0.0), r.right_bottom() - vec2(1.0, 0.0)], Stroke::new(2.0_f32, pal().pannello));
             }
-            p.galley(r.min + vec2(8.0, 4.0), galley, TESTO);
+            p.galley(r.min + vec2(8.0, 4.0), galley, pal().testo);
             if risp.clicked() {
                 *corrente = i;
             }
@@ -241,17 +237,17 @@ pub fn schede(ui: &mut Ui, corrente: &mut usize, nomi: &[&str]) {
 
 /// Pulsante piatto della barra delle azioni: icona colorata + testo.
 pub fn azione(ui: &mut Ui, icona: &str, colore: Color32, t: &str) -> bool {
-    let galley = ui.painter().layout_no_wrap(t.to_string(), FontId::proportional(13.0), TESTO);
+    let galley = ui.painter().layout_no_wrap(t.to_string(), FontId::proportional(13.0), pal().testo);
     let g_icona = ui.painter().layout_no_wrap(icona.to_string(), FontId::proportional(15.0), colore);
     let dim = vec2(g_icona.size().x + galley.size().x + 18.0, 24.0);
     let (r, risp) = ui.allocate_exact_size(dim, Sense::click());
     let p = ui.painter();
     if risp.hovered() {
-        p.rect_filled(r, 3.0, Color32::from_rgb(226, 236, 248));
+        p.rect_filled(r, 3.0, pal().hover);
     }
     let y = r.center().y;
     p.galley(pos2(r.left() + 6.0, y - g_icona.size().y / 2.0), g_icona.clone(), colore);
-    p.galley(pos2(r.left() + 10.0 + g_icona.size().x, y - galley.size().y / 2.0), galley, TESTO);
+    p.galley(pos2(r.left() + 10.0 + g_icona.size().x, y - galley.size().y / 2.0), galley, pal().testo);
     risp.clicked()
 }
 
@@ -260,7 +256,7 @@ pub fn barra_azioni(ui: &mut Ui, id: &str, f: impl FnOnce(&mut Ui)) {
     egui::TopBottomPanel::bottom(egui::Id::new(id.to_string()))
         .exact_height(30.0)
         .resizable(false)
-        .frame(egui::Frame::none().fill(Color32::from_rgb(250, 250, 250)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(210, 210, 210))).inner_margin(egui::Margin::symmetric(6.0, 2.0)))
+        .frame(egui::Frame::none().fill(pal().sfondo).stroke(Stroke::new(1.0_f32, pal().bordo)).inner_margin(egui::Margin::symmetric(6.0, 2.0)))
         .show_inside(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
@@ -275,7 +271,7 @@ pub fn pannello_dettaglio(ui: &mut Ui, id: &str, larghezza: f32, f: impl FnOnce(
         .default_width(larghezza)
         .min_width(320.0)
         .resizable(true)
-        .frame(egui::Frame::none().fill(Color32::from_rgb(250, 250, 250)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(210, 210, 210))).inner_margin(egui::Margin::same(8.0)))
+        .frame(egui::Frame::none().fill(pal().sfondo).stroke(Stroke::new(1.0_f32, pal().bordo)).inner_margin(egui::Margin::same(8.0)))
         .show_inside(ui, |ui| {
             egui::ScrollArea::vertical().id_salt((id, "scroll")).auto_shrink([false, false]).show(ui, f);
         });

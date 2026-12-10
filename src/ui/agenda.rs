@@ -122,7 +122,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.add_space(8.0);
         ui.vertical(|ui| {
             ui.label(RichText::new(if studio.trim().is_empty() { "Gestione Condominio" } else { studio.trim() }).size(26.0).strong());
-            ui.label(RichText::new("Amministrazioni condominiali").size(17.0).color(Color32::from_rgb(110, 110, 110)));
+            ui.label(RichText::new("Amministrazioni condominiali").size(17.0).color(pal().muto));
             ui.horizontal(|ui| {
                 if ui.link("Hai bisogno di aiuto?").clicked() {
                     *c.app = Some(AzioneApp::Guida);
@@ -142,7 +142,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 
     // ---- filtri + elenco
     barra_filtri(ui, Some(&mut st.filtro), |ui| {
-        ui.label(RichText::new("Agenda").strong().size(16.0).color(Color32::from_rgb(120, 120, 120)));
+        ui.label(RichText::new("Agenda").strong().size(16.0).color(pal().muto));
         ui.add_space(6.0);
         ui.label("Prossimi");
         ui.add(egui::TextEdit::singleline(&mut st.giorni).desired_width(40.0));

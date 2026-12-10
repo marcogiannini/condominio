@@ -25,6 +25,9 @@ mod millesimi;
 mod morosita;
 mod piani;
 mod persone;
+mod scelta;
+mod scheda;
+mod tema;
 mod pratiche;
 mod preventivo;
 mod rate;
@@ -33,7 +36,8 @@ mod segnalazioni;
 mod struttura;
 mod unita;
 
-use struttura::{Cmd, GRUPPI, INIZIO_BLOCCO_2, INIZIO_BLOCCO_3, MENU};
+use struttura::{Cmd, GRUPPI, MENU};
+use tema::pal;
 
 // ------------------------------------------------------------------ messaggi
 
@@ -80,6 +84,8 @@ pub enum AzioneApp {
     /// Imposta condominio ed esercizio di lavoro.
     Contesto(i64, Option<i64>),
     Vai(Sezione, Option<usize>),
+    /// Apre il condominio scelto e ne mostra la scheda.
+    ApriScheda(i64),
     Nuovo,
     Demo,
     Guida,
@@ -269,6 +275,8 @@ pub enum Sezione {
     Documenti,
     Conformita,
     Impostazioni,
+    Scheda,
+    Scelta,
 }
 
 
@@ -298,6 +306,8 @@ struct Stati {
     bacheca: bacheca::Stato,
     conformita: conformita::Stato,
     impostazioni: impostazioni::Stato,
+    scheda: scheda::Stato,
+    scelta: scelta::Stato,
 }
 
 impl Stati {
@@ -339,11 +349,13 @@ pub struct App {
     rev: u64,
     st: Stati,
     nuovo_cond: Option<Condominio>,
+    scuro: bool,
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, db: Db) -> Self {
-        applica_tema(&cc.egui_ctx);
+        let scuro = db.leggi_imp("tema") == "scuro";
+        tema::applica(&cc.egui_ctx, scuro);
         let condomini = db.elenco_condomini().unwrap_or_default();
         let cond = condomini.first().map(|c| c.id);
         let mut app = App {
@@ -351,8 +363,8 @@ impl App {
             condomini,
             cond,
             esercizio: None,
-            sezione: Sezione::Dashboard,
-            gruppo: 0,
+            sezione: Sezione::Scelta,
+            gruppo: 2,
             tab: None,
             titolo_finestra: String::new(),
             calc: None,
@@ -367,6 +379,7 @@ impl App {
             rev: 1,
             st: Stati::default(),
             nuovo_cond: None,
+            scuro,
         };
         app.scegli_esercizio_predefinito();
         app
@@ -555,7 +568,7 @@ impl App {
             Cmd::Vai(s, t) => self.vai(s, t),
             Cmd::NuovoCondominio => self.nuovo_cond = Some(Condominio::default()),
             Cmd::Demo => self.crea_demo(),
-            Cmd::Seleziona => self.selettore = true,
+            Cmd::Seleziona => self.vai(Sezione::Scelta, None),
             Cmd::Guida => self.guida = true,
             Cmd::Esci => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Cmd::Calcolatrice => self.calc = Some((String::new(), String::new())),
@@ -602,35 +615,93 @@ impl App {
         cmd
     }
 
-    /// Barra dei pulsanti : Agenda … Movimenti | Attività … Fornitori | Calc., Pubblica, Aiuto.
-    fn barra_sezioni(&mut self, ctx: &egui::Context) {
+    /// Barra laterale: logo, condominio attivo (ben evidenziato), sezioni, esercizio e strumenti.
+    fn laterale(&mut self, ctx: &egui::Context) {
+        let p = pal();
         let mut scelto: Option<usize> = None;
         let mut cmd: Option<Cmd> = None;
         let attivo = self.gruppo;
-        egui::TopBottomPanel::top("sezioni")
-            .frame(egui::Frame::none().fill(Color32::WHITE).inner_margin(egui::Margin::symmetric(6.0, 3.0)).stroke(egui::Stroke::new(1.0_f32, Color32::from_rgb(215, 215, 215))))
+        let nome_cond = self.condomini.iter().find(|c| Some(c.id) == self.cond).map(|c| c.nome.clone()).unwrap_or_else(|| "Nessun condominio".to_string());
+        let es_testo = self
+            .cond
+            .and_then(|c| self.db.elenco_esercizi(c).ok())
+            .and_then(|v| v.into_iter().find(|e| Some(e.id) == self.esercizio))
+            .map(|e| format!("{}\n{} – {}", e.nome, data_it(&e.dal), data_it(&e.al)))
+            .unwrap_or_else(|| "Nessun esercizio".to_string());
+        let mut vai_scelta = false;
+        egui::SidePanel::left("laterale")
+            .exact_width(230.0)
+            .resizable(false)
+            .frame(egui::Frame::none().fill(p.pannello).stroke(egui::Stroke::new(1.0_f32, p.bordo)).inner_margin(egui::Margin::symmetric(12.0, 14.0)))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 1.0;
-                    for (i, g) in GRUPPI.iter().enumerate() {
-                        if i == INIZIO_BLOCCO_2 {
-                            separatore_barra(ui);
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
+                    ui.painter().rect_filled(r, 8.0, p.accento);
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "GC", egui::FontId::proportional(15.0), p.su_accento);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.label(RichText::new("Gestione").strong().size(15.0));
+                        ui.label(RichText::new("Condominio").strong().size(15.0));
+                    });
+                });
+                ui.add_space(12.0);
+                // condominio attivo
+                let (r, risp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 68.0), egui::Sense::click());
+                let pt = ui.painter();
+                pt.rect_filled(r, 12.0, p.sel_bg);
+                pt.rect_stroke(r, 12.0, egui::Stroke::new(2.0_f32, p.accento));
+                let clip = pt.with_clip_rect(r.shrink(6.0));
+                clip.text(r.left_top() + egui::vec2(12.0, 12.0), egui::Align2::LEFT_CENTER, "CONDOMINIO ATTIVO", egui::FontId::proportional(10.5), p.sel_fg);
+                clip.text(r.left_top() + egui::vec2(12.0, 31.0), egui::Align2::LEFT_CENTER, &nome_cond, egui::FontId::proportional(16.0), p.testo);
+                clip.text(r.left_top() + egui::vec2(12.0, 53.0), egui::Align2::LEFT_CENTER, "Cambia  ›", egui::FontId::proportional(12.5), p.sel_fg);
+                if risp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    vai_scelta = true;
+                }
+                ui.add_space(8.0);
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    ui.add_space(2.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("🔢 Calc.").clicked() {
+                            cmd = Some(Cmd::Calcolatrice);
                         }
-                        if i == INIZIO_BLOCCO_3 {
-                            separatore_barra(ui);
-                            if pulsante_barra(ui, "🔢", "Calc.", elenco::BLU, false) {
-                                cmd = Some(Cmd::Calcolatrice);
+                        if ui.button("❓ Aiuto").clicked() {
+                            cmd = Some(Cmd::Guida);
+                        }
+                    });
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(es_testo).small().color(p.muto));
+                    ui.label(RichText::new("Esercizio di lavoro").small().color(p.muto));
+                    ui.separator();
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            for (i, g) in GRUPPI.iter().enumerate() {
+                                let (r, risp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::click());
+                                let on = attivo == i;
+                                let pt = ui.painter();
+                                if on {
+                                    pt.rect_filled(r, 8.0, p.sel_bg);
+                                } else if risp.hovered() {
+                                    pt.rect_filled(r, 8.0, p.hover);
+                                }
+                                let pallino = egui::Rect::from_center_size(r.left_center() + egui::vec2(16.0, 0.0), egui::vec2(8.0, 8.0));
+                                pt.rect_filled(pallino, 2.0, if on { p.accento } else { p.bordo2 });
+                                let (col, font) = if on { (p.sel_fg, egui::FontId::proportional(14.0)) } else { (p.testo, egui::FontId::proportional(14.0)) };
+                                pt.text(r.left_center() + egui::vec2(30.0, 0.0), egui::Align2::LEFT_CENTER, g.nome, font.clone(), col);
+                                if on {
+                                    pt.text(r.left_center() + egui::vec2(30.5, 0.0), egui::Align2::LEFT_CENTER, g.nome, font, col);
+                                }
+                                if risp.clicked() {
+                                    scelto = Some(i);
+                                }
                             }
-                        }
-                        if pulsante_barra(ui, g.icona, g.nome, g.colore, attivo == i) {
-                            scelto = Some(i);
-                        }
-                    }
-                    if pulsante_barra(ui, "❓", "Aiuto", elenco::BLU, false) {
-                        cmd = Some(Cmd::Guida);
-                    }
+                        });
+                    });
                 });
             });
+        if vai_scelta {
+            self.vai(Sezione::Scelta, None);
+        }
         if let Some(i) = scelto {
             let v = GRUPPI[i].voci[0];
             self.vai(v.sez, v.tab);
@@ -638,6 +709,46 @@ impl App {
         }
         if let Some(c) = cmd {
             self.esegui_cmd(ctx, c);
+        }
+    }
+
+    /// Intestazione: nome del condominio in evidenza, titolo della vista e interruttore del tema scuro.
+    fn intestazione(&mut self, ctx: &egui::Context) {
+        let p = pal();
+        let nome_cond = self.condomini.iter().find(|c| Some(c.id) == self.cond).map(|c| c.nome.clone());
+        let gruppo = &GRUPPI[self.gruppo];
+        let vista = gruppo.voci.iter().find(|v| v.sez == self.sezione && v.tab == self.tab).or_else(|| gruppo.voci.iter().find(|v| v.sez == self.sezione)).map(|v| v.nome).unwrap_or(gruppo.nome);
+        let mut cambia = false;
+        egui::TopBottomPanel::top("intestazione")
+            .exact_height(50.0)
+            .frame(egui::Frame::none().fill(p.pannello).inner_margin(egui::Margin::symmetric(16.0, 8.0)).stroke(egui::Stroke::new(1.0_f32, p.bordo)))
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    if let Some(n) = &nome_cond {
+                        let g = ui.painter().layout_no_wrap(n.clone(), egui::FontId::proportional(14.5), p.su_accento);
+                        let (r, _) = ui.allocate_exact_size(g.size() + egui::vec2(24.0, 10.0), egui::Sense::hover());
+                        ui.painter().rect_filled(r, 99.0, p.accento);
+                        ui.painter().galley(r.min + egui::vec2(12.0, 5.0), g, p.su_accento);
+                        ui.label(RichText::new("›").color(p.muto));
+                    }
+                    ui.label(RichText::new(vista).strong().size(19.0));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let (r, risp) = ui.allocate_exact_size(egui::vec2(42.0, 24.0), egui::Sense::click());
+                        let on = self.scuro;
+                        ui.painter().rect_filled(r, 99.0, if on { p.accento } else { p.bordo2 });
+                        let x = if on { r.right() - 13.0 } else { r.left() + 13.0 };
+                        ui.painter().circle_filled(egui::pos2(x, r.center().y), 9.0, Color32::WHITE);
+                        if risp.on_hover_text("Tema scuro").clicked() {
+                            cambia = true;
+                        }
+                        ui.label(RichText::new("Scuro").color(p.muto));
+                    });
+                });
+            });
+        if cambia {
+            self.scuro = !self.scuro;
+            tema::applica(ctx, self.scuro);
+            let _ = self.db.imposta("tema", if self.scuro { "scuro" } else { "chiaro" });
         }
     }
 
@@ -667,7 +778,7 @@ impl App {
         }
         let col = if m.livello == Livello::Ok { VERDE } else { ROSSO };
         let mut chiudi = false;
-        egui::TopBottomPanel::bottom("messaggi").frame(egui::Frame::none().fill(Color32::from_rgb(250, 250, 250)).inner_margin(egui::Margin::symmetric(8.0, 3.0)).stroke(egui::Stroke::new(1.0_f32, col))).show(ctx, |ui| {
+        egui::TopBottomPanel::bottom("messaggi").frame(egui::Frame::none().fill(pal().sfondo).inner_margin(egui::Margin::symmetric(8.0, 3.0)).stroke(egui::Stroke::new(1.0_f32, col))).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&m.testo).color(col).strong());
                 if ui.small_button("x").clicked() {
@@ -772,28 +883,6 @@ impl App {
     }
 }
 
-fn separatore_barra(ui: &mut Ui) {
-    let (r, _) = ui.allocate_exact_size(egui::vec2(8.0, 54.0), egui::Sense::hover());
-    ui.painter().line_segment([r.center_top() + egui::vec2(0.0, 6.0), r.center_bottom() - egui::vec2(0.0, 6.0)], egui::Stroke::new(1.0_f32, Color32::from_rgb(200, 200, 200)));
-}
-
-/// Pulsante della barra principale: icona colorata sopra, nome sotto; attivo = fondo grigio.
-fn pulsante_barra(ui: &mut Ui, icona: &str, nome: &str, colore: Color32, attivo: bool) -> bool {
-    let font = egui::FontId::proportional(12.0);
-    let g = ui.painter().layout_no_wrap(nome.to_string(), font, elenco::TESTO);
-    let larg = (g.size().x + 14.0).max(52.0);
-    let (rect, risposta) = ui.allocate_exact_size(egui::vec2(larg, 54.0), egui::Sense::click());
-    let p = ui.painter();
-    if attivo {
-        p.rect_filled(rect, 2.0, Color32::from_rgb(214, 214, 214));
-    } else if risposta.hovered() {
-        p.rect_filled(rect, 2.0, Color32::from_rgb(228, 238, 250));
-    }
-    p.text(rect.center_top() + egui::vec2(0.0, 19.0), egui::Align2::CENTER_CENTER, icona, egui::FontId::proportional(24.0), colore);
-    p.galley(egui::pos2(rect.center().x - g.size().x / 2.0, rect.bottom() - 7.0 - g.size().y / 2.0 - 3.0), g, elenco::TESTO);
-    risposta.clicked()
-}
-
 /// Calcolatrice minima: + − × ÷ e parentesi, virgola o punto decimale.
 fn calcola(s: &str) -> Option<f64> {
     let t: Vec<char> = s.chars().filter(|c| !c.is_whitespace()).map(|c| if c == ',' { '.' } else if c == 'x' || c == 'X' { '*' } else { c }).collect();
@@ -865,41 +954,6 @@ fn atomo(t: &[char], i: &mut usize) -> Option<f64> {
     }
 }
 
-fn applica_tema(ctx: &egui::Context) {
-    let mut v = egui::Visuals::light();
-    v.panel_fill = Color32::WHITE;
-    v.window_fill = Color32::WHITE;
-    v.extreme_bg_color = Color32::WHITE;
-    v.faint_bg_color = Color32::from_rgb(248, 246, 232);
-    v.selection.bg_fill = elenco::SELEZIONE;
-    v.selection.stroke.color = elenco::TESTO;
-    v.hyperlink_color = Color32::from_rgb(0, 70, 200);
-    v.widgets.noninteractive.fg_stroke.color = elenco::TESTO;
-    v.widgets.noninteractive.bg_stroke.color = Color32::from_rgb(215, 215, 215);
-    v.widgets.inactive.bg_fill = Color32::from_rgb(238, 238, 238);
-    v.widgets.inactive.weak_bg_fill = Color32::from_rgb(238, 238, 238);
-    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(222, 234, 248);
-    v.widgets.hovered.bg_fill = Color32::from_rgb(222, 234, 248);
-    let r = egui::Rounding::same(2.0);
-    v.widgets.noninteractive.rounding = r;
-    v.widgets.inactive.rounding = r;
-    v.widgets.hovered.rounding = r;
-    v.widgets.active.rounding = r;
-    v.window_rounding = egui::Rounding::same(3.0);
-    ctx.set_visuals(v);
-    let mut style = (*ctx.style()).clone();
-    use egui::{FontFamily, FontId, TextStyle};
-    style.text_styles.insert(TextStyle::Body, FontId::new(13.0, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Button, FontId::new(13.0, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Small, FontId::new(11.5, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Heading, FontId::new(18.0, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Monospace, FontId::new(12.5, FontFamily::Monospace));
-    style.spacing.item_spacing = egui::vec2(6.0, 4.0);
-    style.spacing.button_padding = egui::vec2(8.0, 3.0);
-    style.spacing.interact_size.y = 22.0;
-    ctx.set_style(style);
-}
-
 /// Schermate che gestiscono da sole pannelli e scorrimento (elenco + scheda + barra azioni).
 fn a_pannelli(s: Sezione, tab: Option<usize>) -> bool {
     matches!(s, Sezione::Condomini | Sezione::Agenda | Sezione::Unita | Sezione::Persone | Sezione::Millesimi | Sezione::Conti | Sezione::Rate)
@@ -913,21 +967,22 @@ impl eframe::App for App {
             self.rev_condomini = self.rev;
         }
         if ctx.input(|i| i.key_pressed(egui::Key::F2)) {
-            self.selettore = true;
+            self.vai(Sezione::Scelta, None);
         }
         if ctx.input(|i| i.key_pressed(egui::Key::F1)) {
             self.guida = true;
         }
+        self.laterale(ctx);
         if let Some(cmd) = self.barra_menu(ctx) {
             self.esegui_cmd(ctx, cmd);
         }
-        self.barra_sezioni(ctx);
+        self.intestazione(ctx);
         self.aggiorna_titolo(ctx);
         self.barra_messaggi(ctx);
 
         let mut prossima: Option<(Sezione, Option<usize>)> = None;
         let mut azione_app: Option<AzioneApp> = None;
-        egui::CentralPanel::default().frame(egui::Frame::none().fill(Color32::WHITE)).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::none().fill(pal().pannello)).show(ctx, |ui| {
             let Some(cond) = self.cond else {
                 self.benvenuto(ui);
                 return;
@@ -974,6 +1029,8 @@ impl eframe::App for App {
                 Sezione::Bacheca => bacheca::mostra(c, &mut st.bacheca, ui),
                 Sezione::Conformita => conformita::mostra(c, &mut st.conformita, ui),
                 Sezione::Impostazioni => impostazioni::mostra(c, &mut st.impostazioni, ui),
+                Sezione::Scheda => scheda::mostra(c, &mut st.scheda, ui),
+                Sezione::Scelta => scelta::mostra(c, &mut st.scelta, ui),
             };
             if panelli {
                 disegna(&mut c, ui);
@@ -995,6 +1052,12 @@ impl eframe::App for App {
             Some(AzioneApp::Demo) => self.crea_demo(),
             Some(AzioneApp::Guida) => self.guida = true,
             Some(AzioneApp::Vai(s, t)) => self.vai(s, t),
+            Some(AzioneApp::ApriScheda(id)) => {
+                self.cond = Some(id);
+                self.scegli_esercizio_predefinito();
+                self.rev += 1;
+                self.vai(Sezione::Scheda, None);
+            }
             Some(AzioneApp::Apri(id)) => {
                 self.cond = Some(id);
                 self.scegli_esercizio_predefinito();
@@ -1041,9 +1104,10 @@ mod prova {
             Sezione::Dashboard, Sezione::Condomini, Sezione::Agenda, Sezione::Unita, Sezione::Persone, Sezione::Conti, Sezione::Rate, Sezione::Millesimi, Sezione::Preventivo, Sezione::PianiRate,
             Sezione::Bilanci, Sezione::Incassi, Sezione::Morosita, Sezione::Fornitori, Sezione::Contabilita, Sezione::Banca,
             Sezione::Fisco, Sezione::Assemblee, Sezione::Segnalazioni, Sezione::Pratiche, Sezione::Bacheca, Sezione::Documenti,
-            Sezione::Conformita, Sezione::Impostazioni,
+            Sezione::Conformita, Sezione::Impostazioni, Sezione::Scheda, Sezione::Scelta,
         ];
         let ctx = egui::Context::default();
+        tema::applica(&ctx, true);
         let ass = db.elenco_assemblee(cond).unwrap()[0].id;
         let persona = db.persone_del_condominio(cond).unwrap()[1].id;
         st.assemblee.sel_prova(ass);
@@ -1092,6 +1156,8 @@ mod prova {
                             Sezione::Documenti => documenti::mostra(&mut c, &mut st.documenti, ui),
                             Sezione::Conformita => conformita::mostra(&mut c, &mut st.conformita, ui),
                             Sezione::Impostazioni => impostazioni::mostra(&mut c, &mut st.impostazioni, ui),
+                            Sezione::Scheda => scheda::mostra(&mut c, &mut st.scheda, ui),
+                            Sezione::Scelta => scelta::mostra(&mut c, &mut st.scelta, ui),
                         }
                     });
                 });

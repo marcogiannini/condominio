@@ -78,6 +78,7 @@ Contengono `condominio.db` e la cartella `archivio/` con i documenti. Backup dal
 ## Navigazione
 
 - **Barra dei menu**: File, Preventivo, Consuntivo, Comunicazioni, Fisco, Strumenti, ?
-- **Barra dei pulsanti**: Agenda, Condomìni, Unità, Tabelle, Conti, Rate, Movimenti, Attività, Archivio, Assemblee, Persone, Fornitori. Ogni pulsante apre una riga di viste (es. Movimenti → Gestione, Fatture, Versamento rate, Personali, Giroconti, Operazioni su fondi, Banca).
-- **Barra di contesto**: condominio ed esercizio attivi (F2 per cambiarli), notifiche.
+- **Barra laterale**: in alto il **condominio attivo** (riquadro evidenziato: un clic per cambiarlo), poi Agenda, Scheda condominio, Condomìni, Unità, Tabelle, Conti, Rate, Movimenti, Attività, Parti comuni, Assemblee, Persone, Fornitori, Pubblica. Ogni voce apre una riga di viste (es. Movimenti → Gestione, Fatture, Versamento rate, Personali, Giroconti, Operazioni su fondi, Banca). In basso: esercizio di lavoro, calcolatrice, aiuto.
+- **Intestazione**: nome del condominio in evidenza, vista corrente e interruttore del **tema scuro** (la scelta viene ricordata).
+- **Scegli il condominio** (F2): un riquadro per ogni condominio con indirizzo, unità e importo da incassare; scegliendolo si apre la sua **Scheda condominio** (codice fiscale, conto corrente, esercizi non ancora chiusi).
 - **Barra di stato** in basso; F1 = guida rapida.

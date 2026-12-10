@@ -157,7 +157,7 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     let f = st.cerca.to_lowercase();
     let movs: Vec<&Movimento> = tutti.iter().filter(|m| f.is_empty() || m.descrizione.to_lowercase().contains(&f) || m.conto.to_lowercase().contains(&f)).collect();
     let (entrate, uscite) = c.db.riepilogo_cassa(c.cond, dal.as_deref(), al.as_deref()).unwrap_or((0, 0));
-    let grigio = Color32::from_rgb(130, 130, 130);
+    let grigio = pal().muto;
     let righe: Vec<Riga> = movs
         .iter()
         .map(|m| {

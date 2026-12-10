@@ -46,7 +46,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 if sel_cond && c.esercizio == Some(e.id) {
                     selezionata = Some(righe.len());
                 }
-                let col_testo = if e.stato == "aperto" { VERDE } else { Color32::from_rgb(110, 110, 110) };
+                let col_testo = if e.stato == "aperto" { VERDE } else { pal().muto };
                 righe.push(
                     Riga::new(vec![e.nome.clone().into(), "".into(), "".into(), "Ordinario".into(), colorata(data_it(&e.dal), col_testo), colorata(data_it(&e.al), col_testo)])
                         .rientrata(18.0),

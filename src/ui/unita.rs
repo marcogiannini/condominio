@@ -179,7 +179,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, lista: &[Unita]) {
             }
             grid_scheda("t_tit").show(ui, |ui| {
                 for t in &tit {
-                    ui.label(RichText::new(&t.ruolo).color(Color32::from_rgb(20, 60, 160)).strong());
+                    ui.label(RichText::new(&t.ruolo).color(pal().sel_fg).strong());
                     ui.horizontal(|ui| {
                         ui.label(format!("{}  ({:.2}%){}", t.persona, t.quota_ppm as f64 / 10_000.0, if t.paga_spese { "" } else { " – non paga" }));
                         if mini(ui, "Rimuovi") {

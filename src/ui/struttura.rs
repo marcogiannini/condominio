@@ -16,6 +16,7 @@ const fn v(sez: Sezione, tab: Option<usize>, nome: &'static str) -> Voce {
     Voce { sez, tab, nome }
 }
 
+#[allow(dead_code)]
 pub struct Gruppo {
     pub nome: &'static str,
     pub icona: &'static str,
@@ -35,11 +36,13 @@ const GRIGIO: Color32 = Color32::from_rgb(90, 90, 100);
 /// Agenda … Movimenti | Attività … Fornitori | Calc., Pubblica, Aiuto.
 pub static GRUPPI: &[Gruppo] = &[
     Gruppo { nome: "Agenda", icona: "📅", colore: ROSSO, voci: &[v(S::Agenda, None, "Agenda"), v(S::Dashboard, None, "Cruscotto e notifiche")] },
+    Gruppo { nome: "Scheda condominio", icona: "🗂", colore: BLU, voci: &[v(S::Scheda, None, "Scheda condominio")] },
     Gruppo {
         nome: "Condomìni",
         icona: "🏢",
         colore: BLU,
         voci: &[
+            v(S::Scelta, None, "Scegli il condominio"),
             v(S::Condomini, None, "Condomìni ed esercizi"),
             v(S::Preventivo, Some(1), "Delibere"),
             v(S::Preventivo, Some(2), "Esercizi (elenco)"),
@@ -90,9 +93,6 @@ pub static GRUPPI: &[Gruppo] = &[
     Gruppo { nome: "Pubblica", icona: "🌐", colore: VERDE, voci: &[v(S::Bacheca, Some(0), "Bacheca e circolari"), v(S::Bacheca, Some(1), "Registro e-mail")] },
 ];
 
-/// Primo indice di gruppo di ogni blocco della barra (Agenda…Movimenti | Attività…Fornitori | Calc., Pubblica, Aiuto).
-pub const INIZIO_BLOCCO_2: usize = 7;
-pub const INIZIO_BLOCCO_3: usize = 12;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Cmd {
