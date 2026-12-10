@@ -24,6 +24,7 @@ pub mod preventivo;
 pub mod riparti;
 pub mod scadenzario;
 pub mod segnalazioni;
+pub mod rendiconto;
 pub mod stampe;
 pub mod ui;
 pub mod util;

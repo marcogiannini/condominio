@@ -9,25 +9,55 @@ pub fn esc(s: &str) -> String {
 }
 
 const CSS: &str = r#"
-@page { size: A4; margin: 16mm 14mm; }
+@page { size: A4; margin: 15mm 13mm 17mm; @bottom-center { content: "pag. " counter(page) " di " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #777; } }
 * { box-sizing: border-box; }
-body { font: 11pt/1.4 "Segoe UI", "DejaVu Sans", Arial, sans-serif; color: #1b1b1b; margin: 0 auto; max-width: 190mm; padding: 8mm; }
-h1 { font-size: 17pt; margin: 0 0 2mm; }
-h2 { font-size: 12.5pt; margin: 7mm 0 2mm; border-bottom: 1px solid #888; padding-bottom: 1mm; }
-.testata { color: #444; margin-bottom: 5mm; font-size: 10pt; }
-table { width: 100%; border-collapse: collapse; margin: 2mm 0; font-size: 10pt; }
-th { text-align: left; background: #eee; }
-th, td { border-bottom: 1px solid #ccc; padding: 1.2mm 2mm; vertical-align: top; }
+:root { --acc: #0f766e; --acc-bg: #e6f3f1; --riga: #f5f7f8; --bordo: #d5dbe0; --testo: #1b2733; --muto: #5f6b76; --rosso: #b42318; --verde: #15803d; --ambra: #b45309; }
+body { font: 10.5pt/1.4 "Segoe UI", "DejaVu Sans", Arial, sans-serif; color: var(--testo); margin: 0 auto; max-width: 190mm; padding: 6mm; }
+.fascia { border-top: 3mm solid var(--acc); padding-top: 3mm; margin-bottom: 4mm; }
+.fascia .cond { font-size: 9pt; letter-spacing: .06em; text-transform: uppercase; color: var(--acc); font-weight: 700; }
+h1 { font-size: 19pt; margin: 1mm 0 1mm; line-height: 1.15; }
+.testata { color: var(--muto); font-size: 9pt; margin-bottom: 4mm; }
+h2 { font-size: 12pt; margin: 5mm 0 1.5mm; color: var(--acc); border-bottom: 1.5px solid var(--acc); padding-bottom: 1mm; page-break-after: avoid; }
+h2 .num { display: inline-block; background: var(--acc); color: #fff; border-radius: 3px; padding: 0 2mm; margin-right: 2mm; font-size: 10pt; }
+h3 { font-size: 10.5pt; margin: 4mm 0 1mm; page-break-after: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0; font-size: 9.5pt; }
+thead { display: table-header-group; }
+tr { page-break-inside: avoid; }
+th { text-align: left; background: var(--acc); color: #fff; font-weight: 600; font-size: 8.5pt; }
+th, td { padding: 0.9mm 2mm; vertical-align: top; }
+td { border-bottom: 1px solid var(--bordo); }
+tbody tr:nth-child(even) td { background: var(--riga); }
 td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-tr.tot td { font-weight: 700; border-top: 2px solid #555; }
-.neg { color: #a02020; }
+tr.cap td { font-weight: 700; background: var(--acc-bg) !important; }
+tr.tot td { font-weight: 700; border-top: 2px solid var(--testo); background: #fff !important; }
+tr.sub td { color: var(--muto); font-style: italic; }
+.neg { color: var(--rosso); }
+.pos { color: var(--verde); }
+.muto { color: var(--muto); }
 pre.testo { white-space: pre-wrap; font: inherit; }
-.nota { color: #555; font-size: 9pt; margin-top: 6mm; }
-button { font-size: 11pt; padding: 2mm 5mm; margin-bottom: 4mm; }
-@media print { button { display: none; } body { padding: 0; } }
+.nota { color: var(--muto); font-size: 8.5pt; margin-top: 3mm; }
+.kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin: 3mm 0 2mm; }
+.kpi div { border: 1px solid var(--bordo); border-left: 3px solid var(--acc); border-radius: 3px; padding: 2mm 3mm; background: #fff; }
+.kpi small { display: block; color: var(--muto); font-size: 8pt; text-transform: uppercase; letter-spacing: .04em; }
+.kpi b { font-size: 13pt; font-variant-numeric: tabular-nums; }
+.saldo { margin: 3mm 0; padding: 3mm 5mm; border-radius: 4px; border: 2px solid var(--ambra); background: #fff7ed; display: flex; justify-content: space-between; align-items: baseline; }
+.saldo.credito { border-color: var(--verde); background: #f0fdf4; }
+.saldo.pari { border-color: var(--bordo); background: var(--riga); }
+.saldo span { font-weight: 700; letter-spacing: .04em; }
+.saldo b { font-size: 18pt; font-variant-numeric: tabular-nums; }
+.box { border: 1px solid var(--bordo); border-radius: 3px; padding: 3mm 4mm; background: #fff; page-break-inside: avoid; }
+.indice { columns: 2; font-size: 9.5pt; margin: 1mm 0 0; padding-left: 5mm; }
+.pag { page-break-after: always; break-inside: avoid-page; }
+.pag:last-child { page-break-after: auto; }
+.firme { display: flex; gap: 12mm; margin-top: 14mm; page-break-inside: avoid; }
+.firme div { flex: 1; border-top: 1px solid var(--testo); padding-top: 1mm; font-size: 8.5pt; color: var(--muto); text-align: center; }
+p { margin: 1.5mm 0; }
+ul.nota-lista { margin: 1mm 0 1mm 5mm; padding: 0; }
+button { font-size: 11pt; padding: 2mm 5mm; margin-bottom: 4mm; cursor: pointer; }
+@media print { button { display: none; } body { padding: 0; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 "#;
 
-fn n(c: Cents) -> String {
+pub(crate) fn n(c: Cents) -> String {
     let t = format_eur(c);
     if c < 0 {
         format!("<span class=\"neg\">{}</span>", esc(&t))
@@ -36,24 +66,43 @@ fn n(c: Cents) -> String {
     }
 }
 
+/// Importo senza colorare i negativi (per i prospetti in cui il segno indica un credito, non un errore).
+pub(crate) fn m(c: Cents) -> String {
+    esc(&format_eur(c))
+}
+
 impl Db {
     pub fn pagina_html(&self, cond: i64, titolo: &str, corpo: &str) -> Result<String> {
         let (nome, ind, cf): (String, String, String) =
             self.conn.query_row("SELECT nome,indirizzo||' '||citta,codice_fiscale FROM condominio WHERE id=?1", [cond], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         let studio = self.leggi_imp("studio_nome");
         let studio_ind = self.leggi_imp("studio_indirizzo");
+        let mut dettagli: Vec<String> = vec![];
+        if !ind.trim().is_empty() {
+            dettagli.push(esc(ind.trim()));
+        }
+        if !cf.is_empty() {
+            dettagli.push(format!("C.F. {}", esc(&cf)));
+        }
+        let amm = if studio.trim().is_empty() {
+            String::new()
+        } else {
+            format!("Amministratore: {}{}", esc(&studio), if studio_ind.trim().is_empty() { String::new() } else { format!(" ({})", esc(&studio_ind)) })
+        };
         Ok(format!(
-            "<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>{t}</title><style>{css}</style></head><body>\
+            "<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>{t} – {c}</title><style>{css}</style></head><body>\
              <button onclick=\"window.print()\">Stampa / Salva in PDF</button>\
-             <h1>{t}</h1><div class=\"testata\"><b>Condominio {c}</b>{i}{f}<br>{s}{si}Stampato il {d}</div>{b}</body></html>",
+             <div class=\"fascia\"><div class=\"cond\">{pre}{c}</div><h1>{t}</h1>\
+             <div class=\"testata\">{d}{sep}{a}{sep2}Stampato il {dt}</div></div>{b}</body></html>",
             t = esc(titolo),
             css = CSS,
+            pre = if nome.trim().to_lowercase().starts_with("condominio") { "" } else { "Condominio " },
             c = esc(&nome),
-            i = if ind.trim().is_empty() { String::new() } else { format!(" – {}", esc(ind.trim())) },
-            f = if cf.is_empty() { String::new() } else { format!(" – C.F. {}", esc(&cf)) },
-            s = if studio.trim().is_empty() { String::new() } else { format!("Amministratore: {} ", esc(&studio)) },
-            si = if studio_ind.trim().is_empty() { String::new() } else { format!("({}) – ", esc(&studio_ind)) },
-            d = data_it(&oggi_iso()),
+            d = dettagli.join(" – "),
+            sep = if dettagli.is_empty() || amm.is_empty() { "" } else { " · " },
+            a = amm,
+            sep2 = if dettagli.is_empty() && amm.is_empty() { "" } else { " · " },
+            dt = data_it(&oggi_iso()),
             b = corpo
         ))
     }
@@ -61,86 +110,6 @@ impl Db {
     /// Documento di testo semplice (convocazione, verbale, sollecito…).
     pub fn html_testo(&self, cond: i64, titolo: &str, testo: &str) -> Result<String> {
         self.pagina_html(cond, titolo, &format!("<pre class=\"testo\">{}</pre>", esc(testo)))
-    }
-
-    /// Rendiconto: preventivo / consuntivo per voce e riparto per condòmino con conguaglio.
-    pub fn html_rendiconto(&self, esercizio: i64) -> Result<String> {
-        let (cond, nome_es, dal, al): (i64, String, String, String) =
-            self.conn.query_row("SELECT condominio_id,nome,dal,al FROM esercizio WHERE id=?1", [esercizio], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
-        let righe = self.righe_consuntivo(esercizio)?;
-        let mut b = format!("<p>Esercizio <b>{}</b> dal {} al {}</p><h2>Spese: preventivo e consuntivo</h2>", esc(&nome_es), data_it(&dal), data_it(&al));
-        b.push_str("<table><tr><th>Cod.</th><th>Voce</th><th class=\"n\">Preventivo</th><th class=\"n\">Consuntivo</th><th class=\"n\">Scostamento</th></tr>");
-        let (mut tp, mut tc) = (0, 0);
-        for r in &righe {
-            let capitolo = !r.foglia;
-            b.push_str(&format!(
-                "<tr{}><td>{}</td><td>{}{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
-                if capitolo { " style=\"font-weight:700\"" } else { "" },
-                esc(&r.codice),
-                esc(&r.descrizione),
-                if r.sopravvenienza { " <i>(sopravvenienza, art. 1130-bis)</i>" } else { "" },
-                n(r.preventivo),
-                n(r.consuntivo),
-                n(r.scostamento())
-            ));
-            if r.foglia {
-                tp += r.preventivo;
-                tc += r.consuntivo;
-            }
-        }
-        b.push_str(&format!("<tr class=\"tot\"><td></td><td>Totale</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr></table>", n(tp), n(tc), n(tc - tp)));
-        let non_imp = self.fatture_non_imputate(esercizio)?;
-        if non_imp > 0 {
-            b.push_str(&format!("<p class=\"nota\">Attenzione: fatture per {} non imputate ad alcuna voce di spesa (escluse dal riparto).</p>", n(non_imp)));
-        }
-        match self.quote_consuntivo(esercizio) {
-            Ok(quote) => {
-                b.push_str("<h2>Riparto per condòmino</h2><table><tr><th>Condòmino</th><th>Unità</th><th class=\"n\">Spesa effettiva</th><th class=\"n\">Rate emesse</th><th class=\"n\">Conguaglio</th><th class=\"n\">Versato</th><th class=\"n\">Ancora da versare</th></tr>");
-                let (mut a, mut e, mut c, mut v, mut d) = (0, 0, 0, 0, 0);
-                for q in &quote {
-                    b.push_str(&format!(
-                        "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
-                        esc(&q.persona), esc(&q.unita), n(q.consuntivo), n(q.emesso), n(q.conguaglio()), n(q.versato), n(q.da_versare())
-                    ));
-                    a += q.consuntivo;
-                    e += q.emesso;
-                    c += q.conguaglio();
-                    v += q.versato;
-                    d += q.da_versare();
-                }
-                b.push_str(&format!("<tr class=\"tot\"><td colspan=\"2\">Totale</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr></table>", n(a), n(e), n(c), n(v), n(d)));
-                b.push_str("<p class=\"nota\">Conguaglio positivo = da versare in più; negativo = a credito del condòmino. «Ancora da versare» = spesa effettiva meno quanto già versato.</p>");
-            }
-            Err(e) => b.push_str(&format!("<p class=\"neg\">Riparto non disponibile: {}</p>", esc(&e.to_string()))),
-        }
-        self.pagina_html(cond, &format!("Rendiconto – esercizio {}", nome_es), &b)
-    }
-
-    /// Rendiconto individuale di un condòmino.
-    pub fn html_individuale(&self, esercizio: i64, persona: i64) -> Result<String> {
-        let (cond, nome_es): (i64, String) = self.conn.query_row("SELECT condominio_id,nome FROM esercizio WHERE id=?1", [esercizio], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        let p: String = self.conn.query_row("SELECT trim(cognome||' '||nome) FROM persona WHERE id=?1", [persona], |r| r.get(0))?;
-        let quote = self.quote_consuntivo(esercizio)?;
-        let q = quote.iter().find(|q| q.persona_id == persona);
-        let mut b = format!("<p>Condòmino: <b>{}</b>{}</p>", esc(&p), q.map(|q| format!(" – unità: {}", esc(&q.unita))).unwrap_or_default());
-        b.push_str("<h2>Spese di competenza</h2><table><tr><th>Cod.</th><th>Voce</th><th class=\"n\">Quota a carico</th></tr>");
-        let mut tot = 0;
-        for (cod, descr, quota) in self.dettaglio_persona_consuntivo(esercizio, persona)? {
-            b.push_str(&format!("<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td></tr>", esc(&cod), esc(&descr), n(quota)));
-            tot += quota;
-        }
-        b.push_str(&format!("<tr class=\"tot\"><td></td><td>Totale spesa effettiva</td><td class=\"n\">{}</td></tr></table>", n(tot)));
-        if let Some(q) = q {
-            b.push_str(&format!(
-                "<h2>Situazione</h2><table><tr><td>Rate emesse</td><td class=\"n\">{}</td></tr><tr><td>Conguaglio ({})</td><td class=\"n\">{}</td></tr><tr><td>Versato</td><td class=\"n\">{}</td></tr><tr class=\"tot\"><td>Ancora da versare</td><td class=\"n\">{}</td></tr></table>",
-                n(q.emesso),
-                if q.conguaglio() >= 0 { "a debito" } else { "a credito" },
-                n(q.conguaglio()),
-                n(q.versato),
-                n(q.da_versare())
-            ));
-        }
-        self.pagina_html(cond, &format!("Rendiconto individuale – esercizio {}", nome_es), &b)
     }
 
     pub fn html_estratto_conto(&self, cond: i64, persona: i64) -> Result<String> {

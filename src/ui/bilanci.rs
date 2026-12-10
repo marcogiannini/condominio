@@ -52,6 +52,18 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 Err(e) => c.err(e),
             }
         }
+        if ui.button("Stampa preventivo").clicked() {
+            match c.db.html_preventivo(es) {
+                Ok(h) => apri_html(c, "preventivo", &h),
+                Err(e) => c.err(e),
+            }
+        }
+        if ui.button("Stampa tutti i bilanci individuali").on_hover_text("Un foglio per ogni condòmino, da consegnare").clicked() {
+            match c.db.html_individuali(es) {
+                Ok(h) => apri_html(c, "bilanci_individuali", &h),
+                Err(e) => c.err(e),
+            }
+        }
     });
     ui.separator();
     match st.tab {
