@@ -121,7 +121,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.label(RichText::new("🏢").size(54.0).color(BLU));
         ui.add_space(8.0);
         ui.vertical(|ui| {
-            ui.label(RichText::new(if studio.trim().is_empty() { "Gestione Condominio" } else { studio.trim() }).size(26.0).strong());
+            ui.label(RichText::new(if studio.trim().is_empty() { "CasaComune" } else { studio.trim() }).size(26.0).strong());
             ui.label(RichText::new("Amministrazioni condominiali").size(17.0).color(pal().muto));
             ui.horizontal(|ui| {
                 if ui.link("Hai bisogno di aiuto?").clicked() {

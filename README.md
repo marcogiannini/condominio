@@ -1,4 +1,4 @@
-# Gestione Condominio
+# CasaComune
 
 Gestionale condominiale **nativo** scritto in Rust (interfaccia egui, database SQLite incorporato).
 Nessun server, nessuna installazione: i dati restano sul computer dell'amministratore.
@@ -43,7 +43,7 @@ cargo test                   # test del nucleo contabile e legale
 
 ### Linux (AppImage)
 ```bash
-./packaging/build-appimage.sh   # produce Gestione_Condominio-x86_64.AppImage
+./packaging/build-appimage.sh   # produce CasaComune-x86_64.AppImage
 ```
 Richiede le librerie grafiche di sistema (X11 o Wayland, OpenGL), presenti in ogni desktop.
 
@@ -53,8 +53,8 @@ cargo build --release           # target\release\condominio.exe
 ```
 Il workflow `.github/workflows/release.yml` (avvio manuale da *Actions → Build → Run workflow*) produce:
 
-* `Gestione_Condominio_Setup.exe` – installer per l'utente corrente (senza diritti di amministratore);
-* `Gestione_Condominio_Portatile.zip` – cartella autonoma: decomprimila ovunque (anche su chiavetta USB).
+* `CasaComune_Setup.exe` – installer per l'utente corrente (senza diritti di amministratore);
+* `CasaComune_Portatile.zip` – cartella autonoma: decomprimila ovunque (anche su chiavetta USB).
   La presenza di `portable.txt` accanto all'exe fa salvare i dati nella cartella `dati` vicina al programma;
 * l'AppImage Linux.
 

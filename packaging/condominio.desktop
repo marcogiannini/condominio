@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Gestione Condominio
+Name=CasaComune
 GenericName=Gestionale condominiale
 Comment=Anagrafica, millesimi, incassi, piani rate e contabilità del condominio
 Exec=condominio

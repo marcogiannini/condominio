@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crea Gestione_Condominio-x86_64.AppImage. Eseguire dalla radice del progetto.
+# Crea CasaComune-x86_64.AppImage. Eseguire dalla radice del progetto.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,5 +23,5 @@ if [ ! -x "$TOOL" ]; then
   chmod +x "$TOOL"
 fi
 # --appimage-extract-and-run: funziona anche senza FUSE (CI, container)
-ARCH=x86_64 "$TOOL" --appimage-extract-and-run "$APPDIR" Gestione_Condominio-x86_64.AppImage
-echo "Creato: Gestione_Condominio-x86_64.AppImage"
+ARCH=x86_64 "$TOOL" --appimage-extract-and-run "$APPDIR" CasaComune-x86_64.AppImage
+echo "Creato: CasaComune-x86_64.AppImage"

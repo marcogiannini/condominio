@@ -29,18 +29,18 @@ jobs:
       - name: Versione portatile (zip) e installer
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist/Gestione_Condominio_Portatile | Out-Null
-          Copy-Item target/release/condominio.exe dist/Gestione_Condominio_Portatile/
-          "Modalita portatile: i dati sono salvati nella cartella 'dati' accanto a questo programma." | Out-File dist/Gestione_Condominio_Portatile/portable.txt -Encoding utf8
-          Compress-Archive -Path dist/Gestione_Condominio_Portatile -DestinationPath dist/Gestione_Condominio_Portatile.zip
+          New-Item -ItemType Directory -Force dist/CasaComune_Portatile | Out-Null
+          Copy-Item target/release/condominio.exe dist/CasaComune_Portatile/
+          "Modalita portatile: i dati sono salvati nella cartella 'dati' accanto a questo programma." | Out-File dist/CasaComune_Portatile/portable.txt -Encoding utf8
+          Compress-Archive -Path dist/CasaComune_Portatile -DestinationPath dist/CasaComune_Portatile.zip
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/installer.iss
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
-            dist/Gestione_Condominio_Setup.exe
-            dist/Gestione_Condominio_Portatile.zip
+            dist/CasaComune_Setup.exe
+            dist/CasaComune_Portatile.zip
 
   appimage:
     needs: test
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: Gestione_Condominio-x86_64.AppImage
+          path: CasaComune-x86_64.AppImage
 
   release:
     needs: [windows, appimage]
