@@ -173,16 +173,17 @@ impl Db {
         ));
         b.push_str(
             "<div class=\"box\"><b>Contenuto del rendiconto</b><ol class=\"indice\"><li>Registro di contabilità</li><li>Riepilogo finanziario e situazione patrimoniale</li>\
-             <li>Nota sintetica esplicativa della gestione</li><li>Conto economico: preventivo e consuntivo</li><li>Riparto fra i condòmini</li></ol></div>",
+             <li>Nota sintetica esplicativa della gestione</li><li>Conto economico: preventivo e consuntivo</li><li>Spese per tabella millesimale</li><li>Riparto fra i condòmini</li></ol></div>",
         );
 
         b.push_str(&self.sezione_registro(cond, &dal, &al)?);
         b.push_str(&self.sezione_riepilogo(cond, &sit)?);
         b.push_str(&self.sezione_nota(cond, esercizio, &righe, tot_prev, tot_cons, (entrate, uscite), &sit)?);
         b.push_str(&sezione_conto_economico(&righe, tot_prev, tot_cons, self.fatture_non_imputate(esercizio)?));
+        b.push_str(&self.sezione_per_tabella(&righe)?);
         match quote {
             Ok(q) => b.push_str(&self.sezione_riparto(esercizio, &q)),
-            Err(e) => b.push_str(&format!("<h2><span class=\"num\">5</span>Riparto fra i condòmini</h2><p class=\"neg\">Riparto non disponibile: {}</p>", esc(&e.to_string()))),
+            Err(e) => b.push_str(&format!("<h2><span class=\"num\">6</span>Riparto fra i condòmini</h2><p class=\"neg\">Riparto non disponibile: {}</p>", esc(&e.to_string()))),
         }
         b.push_str("<div class=\"firme\"><div>L'amministratore</div><div>Per presa visione / approvazione</div></div>");
         b.push_str("<p class=\"nota\">Salvo errori e omissioni. I documenti giustificativi sono a disposizione dei condòmini presso lo studio dell'amministratore.</p>");
@@ -309,7 +310,7 @@ impl Db {
         } else {
             let tot: Cents = per_persona.values().sum();
             b.push_str(&format!(
-                "<p><b>Morosità.</b> Alla data di stampa risultano rate scadute e non versate per complessivi {}, a carico di {} condòmin{}. Il dettaglio per posizione è riportato nel riparto (sezione 5). Le somme non incassate sono esposte fra i crediti della situazione patrimoniale.</p>",
+                "<p><b>Morosità.</b> Alla data di stampa risultano rate scadute e non versate per complessivi {}, a carico di {} condòmin{}. Il dettaglio per posizione è riportato nel riparto (sezione 6). Le somme non incassate sono esposte fra i crediti della situazione patrimoniale.</p>",
                 m(tot),
                 per_persona.len(),
                 if per_persona.len() == 1 { "o" } else { "i" }
@@ -341,8 +342,51 @@ impl Db {
         Ok(b)
     }
 
+    /// Spese raggruppate per tabella millesimale (le voci su più tabelle sono divise secondo le quote).
+    fn sezione_per_tabella(&self, righe: &[RigaConsuntivo]) -> Result<String> {
+        struct Gruppo {
+            millesimi: Option<i64>,
+            voci: Vec<(String, String, Cents, Cents)>,
+        }
+        let mut gruppi: BTreeMap<String, Gruppo> = BTreeMap::new();
+        for r in righe.iter().filter(|r| r.foglia && (r.preventivo != 0 || r.consuntivo != 0)) {
+            let tabelle = self.tabelle_voce(r.voce_id)?;
+            if tabelle.is_empty() {
+                gruppi.entry("Senza tabella millesimale".into()).or_insert(Gruppo { millesimi: None, voci: vec![] }).voci.push((r.codice.clone(), esc(&r.descrizione), r.preventivo, r.consuntivo));
+                continue;
+            }
+            let pesi: Vec<i64> = tabelle.iter().map(|t| t.quota_ppm).collect();
+            let (prev, cons) = (ripartisci(r.preventivo, &pesi), ripartisci(r.consuntivo, &pesi));
+            for (i, t) in tabelle.iter().enumerate() {
+                let g = gruppi.entry(t.tabella.clone()).or_insert(Gruppo { millesimi: Some(self.somma_millesimi(t.tabella_id)?), voci: vec![] });
+                let parziale = if tabelle.len() > 1 { format!(" <i>({}%)</i>", format_fixed_pct(t.quota_ppm)) } else { String::new() };
+                g.voci.push((r.codice.clone(), format!("{}{}", esc(&r.descrizione), parziale), prev[i], cons[i]));
+            }
+        }
+        let mut b = String::from("<h2><span class=\"num\">5</span>Spese per tabella millesimale</h2>");
+        b.push_str("<p class=\"muto\">Le spese sono raggruppate secondo la tabella con cui vengono ripartite fra i condòmini.</p>");
+        b.push_str("<table><thead><tr><th>Cod.</th><th>Voce</th><th class=\"n\">Preventivo</th><th class=\"n\">Consuntivo</th><th class=\"n\">Scostamento</th></tr></thead><tbody>");
+        let (mut tp, mut tc) = (0, 0);
+        for (nome, g) in &gruppi {
+            let (sp, sc): (Cents, Cents) = g.voci.iter().fold((0, 0), |a, v| (a.0 + v.2, a.1 + v.3));
+            b.push_str(&format!(
+                "<tr class=\"cap\"><td colspan=\"5\">{}{}</td></tr>",
+                esc(nome),
+                g.millesimi.map(|x| format!(" <span class=\"muto\">– totale {} millesimi</span>", format_millesimi(x))).unwrap_or_default()
+            ));
+            for (cod, descr, p, c) in &g.voci {
+                b.push_str(&format!("<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>", esc(cod), descr_html(descr), m(*p), m(*c), n(c - p)));
+            }
+            b.push_str(&format!("<tr class=\"sub\"><td></td><td>Totale tabella</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>", m(sp), m(sc), n(sc - sp)));
+            tp += sp;
+            tc += sc;
+        }
+        b.push_str(&format!("<tr class=\"tot\"><td></td><td>Totale generale</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr></tbody></table>", m(tp), m(tc), n(tc - tp)));
+        Ok(b)
+    }
+
     fn sezione_riparto(&self, esercizio: i64, quote: &[QuotaPersona]) -> String {
-        let mut b = String::from("<h2><span class=\"num\">5</span>Riparto fra i condòmini</h2>");
+        let mut b = String::from("<h2><span class=\"num\">6</span>Riparto fra i condòmini</h2>");
         b.push_str("<table><thead><tr><th>Condòmino</th><th>Unità</th><th class=\"n\">Saldo precedente</th><th class=\"n\">Spesa esercizio</th><th class=\"n\">Rate versate</th><th class=\"n\">Saldo finale</th></tr></thead><tbody>");
         let (mut ts, mut tc, mut tv, mut tf) = (0, 0, 0, 0);
         for q in quote {
@@ -619,6 +663,10 @@ impl Db {
         }
         self.pagina_html(cond, &titolo, &corpo)
     }
+}
+
+fn descr_html(d: &str) -> &str {
+    d
 }
 
 fn esito(fin: Cents) -> String {
