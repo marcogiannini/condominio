@@ -77,3 +77,40 @@ fn prepara_archivio_di_esempio() {
         db.carica_demo().unwrap();
     }
 }
+
+#[test]
+fn bollettini_postali_avviso_modulo_e_prova() {
+    use condominio::bollettini::*;
+    assert_eq!(importo_in_lettere(123_456), "milleduecentotrentaquattro/56");
+    assert_eq!(importo_in_lettere(2_100), "ventuno/00");
+    assert_eq!(importo_in_lettere(8_000_050), "ottantamila/50");
+    assert_eq!(importo_in_lettere(100_000_000), "unmilione/00");
+    assert_eq!(numero_conto_postale("IT00 A 07601 03200 000012345678").as_deref(), Some("000012345678"));
+    assert!(numero_conto_postale("IT60X0542811101000000123456").is_none());
+
+    let (db, cond, es) = demo();
+    // il conto del demo non è postale: errore chiaro
+    let piano = db.elenco_piani(es).unwrap().into_iter().find(|p| p.stato == "attivo").unwrap();
+    let mut o = OpzioniBollettino { piano_id: piano.id, numero_rata: 3, modo: ModoBollettino::Avviso, modulo: ModuloPostale::Td123, dx: 0.0, dy: 0.0 };
+    let e = db.html_bollettini(&o).unwrap_err().to_string();
+    assert!(e.contains("BancoPosta"), "{e}");
+    db.crea_conto_corrente(cond, "Conto postale", "IT00A0760103200000012345678").unwrap();
+    let h = db.html_bollettini(&o).unwrap();
+    assert!(h.contains("000012345678") && h.contains("Avviso di pagamento") && h.contains("non è un bollettino postale"));
+    o.modo = ModoBollettino::SuModulo;
+    let m = db.html_bollettini(&o).unwrap();
+    assert!(m.contains("class=\"foglio\"") && m.contains("000012345678"));
+    o.modulo = ModuloPostale::Td451;
+    assert!(!db.html_bollettini(&o).unwrap().contains("000012345678"), "il TD 451 ha già il conto stampato");
+    o.modo = ModoBollettino::Prova;
+    let p = db.html_bollettini(&o).unwrap();
+    assert!(p.contains("PAGINA DI PROVA"));
+    if let Ok(dir) = std::env::var("STAMPE_OUT") {
+        o.modulo = ModuloPostale::Td123;
+        std::fs::write(format!("{dir}/bollettino_prova.html"), db.html_bollettini(&o).unwrap()).unwrap();
+        o.modo = ModoBollettino::SuModulo;
+        std::fs::write(format!("{dir}/bollettino_modulo.html"), db.html_bollettini(&o).unwrap()).unwrap();
+        o.modo = ModoBollettino::Avviso;
+        std::fs::write(format!("{dir}/bollettino_avviso.html"), db.html_bollettini(&o).unwrap()).unwrap();
+    }
+}

@@ -4,6 +4,7 @@ pub mod anagrafica;
 pub mod assemblee;
 pub mod attribuzione;
 pub mod banca;
+pub mod bollettini;
 pub mod bacheca;
 pub mod consuntivo;
 pub mod db;

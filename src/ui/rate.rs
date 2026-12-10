@@ -2,6 +2,7 @@
 
 use super::elenco::*;
 use super::*;
+use crate::bollettini::{ModoBollettino, ModuloPostale, OpzioniBollettino};
 use crate::preventivo::RataRiga;
 use std::collections::{BTreeMap, HashMap};
 
@@ -9,7 +10,17 @@ use std::collections::{BTreeMap, HashMap};
 pub struct Stato {
     sel: Option<usize>,
     filtro: String,
+    boll: Option<Bollettini>,
     cache: Cache<Vec<(String, Vec<RataRiga>)>>,
+}
+
+struct Bollettini {
+    piano: usize,
+    rata: i64,
+    modo: ModoBollettino,
+    modulo: ModuloPostale,
+    dx: f64,
+    dy: f64,
 }
 
 fn data_corta(iso: &str) -> String {
@@ -158,6 +169,9 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 Err(e) => c.err(e),
             }
         }
+        if azione(ui, "📮", ARANCIO_ICONA, "Bollettini postali") {
+            st.boll = Some(Bollettini { piano: 0, rata: 1, modo: ModoBollettino::Avviso, modulo: ModuloPostale::Td123, dx: 0.0, dy: 0.0 });
+        }
         if azione(ui, "📗", VERDE_ICONA, "Excel") {
             esporta_csv(c, "rate", &colonne, &righe);
         }
@@ -179,6 +193,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             ui.label(format!("{} piani attivi · le rate in rosso sono scadute e non saldate", piani.len()));
         }
     });
+    finestra_bollettini(c, st, es, ui);
     if st.sel.map(|i| i >= righe.len()).unwrap_or(false) {
         st.sel = None;
     }
@@ -190,4 +205,63 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 
 fn oggi_data() -> chrono::NaiveDate {
     oggi()
+}
+
+fn finestra_bollettini(c: &mut Ctx, st: &mut Stato, es: i64, ui: &mut Ui) {
+    let Some(b) = st.boll.as_mut() else { return };
+    let piani: Vec<_> = c.db.elenco_piani(es).unwrap_or_default().into_iter().filter(|p| p.stato == "attivo").collect();
+    let (mut chiudi, mut stampa) = (false, false);
+    egui::Window::new("Bollettini postali").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ui.ctx(), |ui| {
+        if piani.is_empty() {
+            ui.label("Nessun piano rate attivo.");
+        } else {
+            b.piano = b.piano.min(piani.len() - 1);
+            egui::ComboBox::from_label("Piano").selected_text(piani[b.piano].nome.clone()).show_ui(ui, |ui| {
+                for (i, p) in piani.iter().enumerate() {
+                    ui.selectable_value(&mut b.piano, i, p.nome.clone());
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Rata n.");
+                ui.add(egui::DragValue::new(&mut b.rata).range(1..=piani[b.piano].n_rate.max(1)));
+            });
+            ui.separator();
+            ui.radio_value(&mut b.modo, ModoBollettino::Avviso, "Avviso di pagamento A4 (dati da ricopiare, o per pagare online)");
+            ui.radio_value(&mut b.modo, ModoBollettino::SuModulo, "Stampa sui moduli postali prestampati (2 per foglio A4 orizzontale)");
+            ui.radio_value(&mut b.modo, ModoBollettino::Prova, "Pagina di prova per l'allineamento");
+            if b.modo != ModoBollettino::Avviso {
+                ui.horizontal(|ui| {
+                    ui.label("Modulo:");
+                    ui.radio_value(&mut b.modulo, ModuloPostale::Td123, "TD 123 (bianco)");
+                    ui.radio_value(&mut b.modulo, ModuloPostale::Td451, "TD 451 (conto già stampato)");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Correzione X (mm)");
+                    ui.add(egui::DragValue::new(&mut b.dx).speed(0.1).range(-20.0..=20.0));
+                    ui.label("Y (mm)");
+                    ui.add(egui::DragValue::new(&mut b.dy).speed(0.1).range(-20.0..=20.0));
+                });
+            }
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new("Serve un conto BancoPosta tra i Conti correnti. Il bollettino precompilato TD 896 con riga ottica richiede un'autorizzazione di Poste e non è prodotto: stampa su A4 con «Avviso», oppure usa moduli ufficiali acquistati.").small().weak());
+        }
+        ui.horizontal(|ui| {
+            if !piani.is_empty() && ui.button("Apri stampa").clicked() {
+                stampa = true;
+            }
+            if ui.button("Chiudi").clicked() {
+                chiudi = true;
+            }
+        });
+    });
+    if stampa {
+        let o = OpzioniBollettino { piano_id: piani[b.piano].id, numero_rata: b.rata, modo: b.modo, modulo: b.modulo, dx: b.dx, dy: b.dy };
+        match c.db.html_bollettini(&o) {
+            Ok(h) => apri_html(c, "bollettini_postali", &h),
+            Err(e) => c.err(e),
+        }
+    }
+    if chiudi {
+        st.boll = None;
+    }
 }
