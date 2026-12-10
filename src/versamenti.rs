@@ -284,3 +284,92 @@ impl Db {
         self.pagina_html(cond, &format!("Situazione versamenti – esercizio {}", nome_es), &b)
     }
 }
+
+impl Db {
+    /// Ricevuta (quietanza) di un versamento: come è stato imputato fra spese, interessi di mora e rate.
+    pub fn html_ricevuta_incasso(&self, incasso: i64) -> Result<String> {
+        #[allow(clippy::type_complexity)]
+        let (cond, persona, data, importo, da_salv, ecc, metodo, note, stato, data_storno, unita): (i64, i64, String, Cents, Cents, Cents, String, String, String, Option<String>, Option<i64>) =
+            self.conn.query_row(
+                "SELECT condominio_id,persona_id,data,importo_cents,da_salvadanaio_cents,eccedenza_cents,metodo,note,stato,data_storno,unita_id FROM incasso WHERE id=?1",
+                [incasso],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?)),
+            )?;
+        let nome: String = self.conn.query_row("SELECT trim(cognome||' '||nome) FROM persona WHERE id=?1", [persona], |r| r.get(0))?;
+        let mut b = String::new();
+        if stato != "valido" {
+            b.push_str(&format!("<div class=\"saldo\"><span>RICEVUTA ANNULLATA</span><b style=\"font-size:11pt\">stornata il {}</b></div>", data_it(&data_storno.unwrap_or_default())));
+        }
+        b.push_str(&format!(
+            "<div class=\"box\"><b>Ricevuta n. {}/{:04}</b> del {}<br>Ricevuto da <b>{}</b>{}<br>Modalità di pagamento: {}{}</div>",
+            &data[..4.min(data.len())],
+            incasso,
+            data_it(&data),
+            esc(&nome),
+            match unita {
+                Some(u) => self.elenco_unita(cond)?.into_iter().find(|x| x.id == u).map(|x| format!(" – {}", esc(&x.etichetta()))).unwrap_or_default(),
+                None => String::new(),
+            },
+            esc(&metodo),
+            if note.trim().is_empty() { String::new() } else { format!("<br><span class=\"muto\">{}</span>", esc(&note)) }
+        ));
+        b.push_str("<h2><span class=\"num\">1</span>Come è stato imputato il versamento</h2><table><thead><tr><th>Voce</th><th class=\"n\">Importo</th></tr></thead><tbody>");
+        let mut tot = 0;
+        // spese
+        let mut st = self.conn.prepare("SELECT a.descrizione,x.importo_cents FROM incasso_accessorio x JOIN addebito a ON a.id=x.addebito_id WHERE x.incasso_id=?1 AND x.tipo='spese' ORDER BY x.id")?;
+        let spese: Vec<(String, Cents)> = st.query_map([incasso], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        drop(st);
+        for (d, x) in spese {
+            tot += x;
+            b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td></tr>", esc(&d), m(x)));
+        }
+        // interessi
+        let mut st = self.conn.prepare(
+            "SELECT p.nome,r.numero,r.scadenza,x.importo_cents FROM incasso_accessorio x JOIN rata r ON r.id=x.rata_id JOIN piano_rate p ON p.id=r.piano_id
+             WHERE x.incasso_id=?1 AND x.tipo='interessi' ORDER BY r.scadenza,r.numero",
+        )?;
+        let interessi: Vec<(String, i64, String, Cents)> = st.query_map([incasso], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
+        drop(st);
+        for (p, n, s, x) in interessi {
+            tot += x;
+            b.push_str(&format!("<tr><td>Interessi di mora – {} rata {} del {}</td><td class=\"n\">{}</td></tr>", esc(&p), n, data_it(&s), m(x)));
+        }
+        // capitale
+        let mut st = self.conn.prepare(
+            "SELECT p.nome,r.numero,r.scadenza,r.importo_cents,a.importo_cents,
+                    r.importo_cents - COALESCE((SELECT SUM(a2.importo_cents) FROM allocazione a2 JOIN incasso i2 ON i2.id=a2.incasso_id
+                                                WHERE a2.rata_id=r.id AND i2.stato='valido' AND (i2.data<?2 OR (i2.data=?2 AND i2.id<=?3))),0)
+             FROM allocazione a JOIN rata r ON r.id=a.rata_id JOIN piano_rate p ON p.id=r.piano_id WHERE a.incasso_id=?3 ORDER BY r.scadenza,r.numero",
+        )?;
+        let cap: Vec<(String, i64, String, Cents, Cents, Cents)> =
+            st.query_map(rusqlite::params![0, data, incasso], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?.collect::<Result<_, _>>()?;
+        drop(st);
+        for (p, n, s, imp_rata, x, residuo) in cap {
+            tot += x;
+            b.push_str(&format!(
+                "<tr><td>{} – rata {} del {} (importo {}){}</td><td class=\"n\">{}</td></tr>",
+                esc(&p),
+                n,
+                data_it(&s),
+                m(imp_rata),
+                if residuo > 0 { format!(" <span class=\"muto\">– residuo dopo il versamento {}</span>", m(residuo)) } else { " <span class=\"pos\">– saldata</span>".into() },
+                m(x)
+            ));
+        }
+        if ecc > 0 {
+            tot += ecc;
+            b.push_str(&format!("<tr><td>Eccedenza registrata a credito del condòmino</td><td class=\"n\">{}</td></tr>", m(ecc)));
+        }
+        b.push_str(&format!("<tr class=\"tot\"><td>Totale imputato</td><td class=\"n\">{}</td></tr></tbody></table>", m(tot)));
+        b.push_str(&format!(
+            "<table><tbody><tr><td>Importo versato</td><td class=\"n\">{}</td></tr>{}<tr class=\"tot\"><td>Totale</td><td class=\"n\">{}</td></tr></tbody></table>",
+            m(importo),
+            if da_salv > 0 { format!("<tr><td>Credito precedente utilizzato (Salvadanaio)</td><td class=\"n\">{}</td></tr>", m(da_salv)) } else { String::new() },
+            m(importo + da_salv)
+        ));
+        let sit = self.situazione_persona(cond, persona)?;
+        b.push_str(&format!("<p>Alla data di stampa restano da versare <b>{}</b> sulle rate emesse.</p>", m(sit.residuo.max(0))));
+        b.push_str("<p>Si rilascia la presente a titolo di quietanza del versamento ricevuto.</p><div class=\"firme\"><div>L'amministratore</div></div>");
+        self.pagina_html(cond, "Ricevuta di pagamento", &b)
+    }
+}

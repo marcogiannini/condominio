@@ -67,3 +67,13 @@ fn situazione_versamenti_generale_e_individuale() {
         std::fs::write(format!("{dir}/versamenti_persona.html"), &ind).unwrap();
     }
 }
+
+/// Prepara un archivio di esempio per guardare le schermate (solo se STAMPE_DB è impostata).
+#[test]
+fn prepara_archivio_di_esempio() {
+    if let Ok(p) = std::env::var("STAMPE_DB") {
+        let _ = std::fs::remove_file(&p);
+        let db = Db::apri(std::path::Path::new(&p), &std::env::temp_dir().join("arch-demo")).unwrap();
+        db.carica_demo().unwrap();
+    }
+}

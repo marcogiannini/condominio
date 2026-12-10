@@ -329,6 +329,7 @@ impl Db {
                 distribuzione: None,
                 metodo: "bonifico".into(),
                 note: format!("Da estratto conto: {}", m.descrizione),
+                ..Default::default()
             })?;
             db.conn.execute("UPDATE movimento_banca SET stato='riconciliato',incasso_id=?2 WHERE id=?1", params![mov, inc])?;
             Ok(inc)

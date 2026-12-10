@@ -1118,6 +1118,7 @@ mod prova {
                 st.fisco.imposta_tab(tab % 2);
                 st.contabilita.imposta_tab(tab % 3);
                 st.incassi.imposta_tab(tab % 4);
+                st.incassi.multipla_prova(tab % 2 == 1);
                 st.bacheca.imposta_tab(tab % 2);
                 let _ = ctx.run(egui::RawInput::default(), |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {

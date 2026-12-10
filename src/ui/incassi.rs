@@ -14,6 +14,22 @@ pub struct Stato {
     per_rata: HashMap<i64, String>,
     tab: usize,
     cache_estratto: Cache<Vec<MovEstratto>>,
+    unita: Option<i64>,
+    piano: Option<i64>,
+    ordine: Ordine,
+    accessori: bool,
+    add_descr: String,
+    add_importo: String,
+    multipla: bool,
+    righe_multi: Vec<RigaMulti>,
+}
+
+#[derive(Clone, Default)]
+struct RigaMulti {
+    persona: Option<i64>,
+    importo: String,
+    metodo: String,
+    note: String,
 }
 
 impl Default for Stato {
@@ -30,6 +46,14 @@ impl Default for Stato {
             per_rata: HashMap::new(),
             tab: 0,
             cache_estratto: Cache::default(),
+            unita: None,
+            piano: None,
+            ordine: Ordine::default(),
+            accessori: true,
+            add_descr: "Spese di sollecito".into(),
+            add_importo: String::new(),
+            multipla: false,
+            righe_multi: vec![RigaMulti::default(); 5],
         }
     }
 }
@@ -50,10 +74,20 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         st.conto = conti.first().map(|x| x.0);
     }
     ui.horizontal(|ui| {
+        ui.selectable_value(&mut st.multipla, false, "Un condòmino");
+        ui.selectable_value(&mut st.multipla, true, "Più versamenti insieme");
+    });
+    if st.multipla {
+        multipla(c, st, ui, &persone, &conti);
+        return;
+    }
+    ui.horizontal(|ui| {
         ui.label(RichText::new("Condòmino").strong());
         let prima = st.persona;
         scegli(ui, "inc_p", &mut st.persona, &persone, "");
         if prima != st.persona {
+            st.unita = None;
+            st.piano = None;
             st.per_rata.clear();
             st.importo.clear();
             st.usa.clear();
@@ -150,10 +184,43 @@ fn registra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[(i64, 
         ui.label("Il credito viene usato solo se lo decidi tu, indicando l'importo qui sopra.");
     });
     ui.add_space(4.0);
+    pannello_addebiti(c, st, ui, pers);
+    ui.add_space(4.0);
+    ui.checkbox(&mut st.accessori, "Imputa prima spese e interessi di mora dovuti, poi il capitale (art. 1194 c.c.)");
     ui.horizontal(|ui| {
-        ui.radio_value(&mut st.manuale, false, "Distribuzione automatica (dalla rata più vecchia)");
+        ui.radio_value(&mut st.manuale, false, "Distribuzione automatica");
         ui.radio_value(&mut st.manuale, true, "Distribuzione manuale");
     });
+    if !st.manuale {
+        let tutte = c.db.rate_aperte(c.cond, pers).unwrap_or_default();
+        let nomi_unita: HashMap<i64, String> = c.db.elenco_unita(c.cond).unwrap_or_default().into_iter().map(|u| (u.id, u.etichetta())).collect();
+        let mut unita: Vec<(i64, String)> = vec![];
+        let mut piani: Vec<(i64, String)> = vec![];
+        for r in &tutte {
+            if !unita.iter().any(|x| x.0 == r.unita_id) {
+                unita.push((r.unita_id, nomi_unita.get(&r.unita_id).cloned().unwrap_or_default()));
+            }
+            if !piani.iter().any(|x| x.0 == r.piano_id) {
+                piani.push((r.piano_id, r.piano.clone()));
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Imputa a:");
+            if unita.len() > 1 {
+                scegli(ui, "inc_unita", &mut st.unita, &unita, "Tutte le sue unità");
+            }
+            if piani.len() > 1 {
+                scegli(ui, "inc_piano", &mut st.piano, &piani, "Tutti i piani");
+            }
+            egui::ComboBox::from_id_salt("inc_ordine")
+                .selected_text(Ordine::TUTTI.iter().find(|o| o.0 == st.ordine).map(|o| o.1).unwrap_or(""))
+                .show_ui(ui, |ui| {
+                    for (o, nome) in Ordine::TUTTI {
+                        ui.selectable_value(&mut st.ordine, o, nome);
+                    }
+                });
+        });
+    }
 
     let importo = if st.importo.trim().is_empty() { Some(0) } else { parse_eur(&st.importo) };
     let usa = if st.usa.trim().is_empty() { Some(0) } else { parse_eur(&st.usa) };
@@ -163,6 +230,32 @@ fn registra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[(i64, 
     };
     let disponibile = importo + usa;
     let aperte = c.db.rate_aperte(c.cond, pers).unwrap_or_default();
+    let base = NuovoIncasso {
+        condominio_id: c.cond,
+        persona_id: pers,
+        conto_corrente_id: st.conto,
+        data: data_iso(&st.data).unwrap_or_else(oggi_iso),
+        importo,
+        usa_salvadanaio: usa,
+        distribuzione: None,
+        metodo: st.metodo.clone(),
+        note: st.note.clone(),
+        unita_id: st.unita,
+        piano_id: st.piano,
+        ordine: st.ordine,
+        imputa_accessori: st.accessori,
+    };
+    let imp = c.db.anteprima_imputazione(&base, disponibile).unwrap_or_default();
+    let accessori = imp.totale_accessori();
+    if disponibile > 0 && accessori > 0 {
+        ui.label(RichText::new("Spese e interessi di mora (imputati per primi)").strong());
+        for (_, d, x) in &imp.spese {
+            ui.label(format!("  {}: {}", d, format_eur(*x)));
+        }
+        for (_, d, x) in &imp.interessi {
+            ui.label(format!("  Interessi di mora su {}: {}", d, format_eur(*x)));
+        }
+    }
 
     let mut distribuzione: Option<Vec<(i64, Cents)>> = None;
     if st.manuale {
@@ -196,20 +289,26 @@ fn registra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[(i64, 
                 _ => {}
             }
         }
-        let diff = disponibile - tot;
+        let diff = disponibile - accessori - tot;
         let col = if diff < 0 { ROSSO } else { ui.visuals().text_color() };
-        ui.label(RichText::new(format!("Disponibile {} – distribuito {} – eccedenza al Salvadanaio {}", format_eur(disponibile), format_eur(tot), format_eur(diff.max(0)))).color(col));
+        ui.label(
+            RichText::new(format!(
+                "Disponibile {} – spese e interessi {} – distribuito {} = eccedenza al Salvadanaio {}",
+                format_eur(disponibile),
+                format_eur(accessori),
+                format_eur(tot),
+                format_eur(diff.max(0))
+            ))
+            .color(col),
+        );
         distribuzione = Some(v);
-    } else {
-        let (ant, resto) = c.db.anteprima_allocazione(c.cond, pers, disponibile).unwrap_or((vec![], 0));
-        if disponibile > 0 {
-            ui.label(RichText::new("Anteprima imputazione").strong());
-            for (r, a) in &ant {
-                ui.label(format!("  {} rata {} del {}: {} (residuo {})", r.piano, r.numero, data_it(&r.scadenza), format_eur(*a), format_eur(r.residuo() - a)));
-            }
-            if resto > 0 {
-                ui.colored_label(ARANCIO, format!("  Eccedenza {} → va nel Salvadanaio come credito", format_eur(resto)));
-            }
+    } else if disponibile > 0 {
+        ui.label(RichText::new("Anteprima imputazione al capitale").strong());
+        for (r, a) in &imp.capitale {
+            ui.label(format!("  {} rata {} del {}: {} (residuo {})", r.piano, r.numero, data_it(&r.scadenza), format_eur(*a), format_eur(r.residuo() - a)));
+        }
+        if imp.resto > 0 {
+            ui.colored_label(ARANCIO, format!("  Eccedenza {} → va nel Salvadanaio come credito", format_eur(imp.resto)));
         }
     }
 
@@ -228,6 +327,10 @@ fn registra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[(i64, 
                     distribuzione,
                     metodo: st.metodo.clone(),
                     note: st.note.clone(),
+                    unita_id: st.unita,
+                    piano_id: st.piano,
+                    ordine: st.ordine,
+                    imputa_accessori: st.accessori,
                 };
                 let r = c.db.registra_incasso(&n);
                 if c.esito(r, "Incasso registrato").is_some() {
@@ -242,8 +345,8 @@ fn registra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[(i64, 
 }
 
 fn storico(c: &mut Ctx, ui: &mut Ui, pers: i64) {
-    egui::Grid::new("t_storico").striped(true).num_columns(8).show(ui, |ui| {
-        for h in ["Data", "Metodo", "Versato", "Da Salvadanaio", "Imputato", "Eccedenza", "Stato", ""] {
+    egui::Grid::new("t_storico").striped(true).num_columns(10).show(ui, |ui| {
+        for h in ["Data", "Metodo", "Versato", "Da Salvadanaio", "Capitale", "Spese e interessi", "Eccedenza", "Stato", "", ""] {
             ui.strong(h);
         }
         ui.end_row();
@@ -253,8 +356,15 @@ fn storico(c: &mut Ctx, ui: &mut Ui, pers: i64) {
             ui.label(format_eur(i.importo));
             ui.label(format_eur(i.da_salvadanaio));
             ui.label(format_eur(i.allocato));
+            ui.label(format_eur(i.accessori));
             ui.label(format_eur(i.eccedenza));
             ui.colored_label(if i.stato == "valido" { VERDE } else { ROSSO }, &i.stato);
+            if mini(ui, "Ricevuta") {
+                match c.db.html_ricevuta_incasso(i.id) {
+                    Ok(h) => apri_html(c, "ricevuta", &h),
+                    Err(e) => c.err(e),
+                }
+            }
             if i.stato == "valido" && mini(ui, "Storna") {
                 c.chiedi("Stornare l'incasso? Le rate tornano aperte, il Salvadanaio viene ripristinato e la contabilità riceve la scrittura inversa.", Azione::StornaIncasso(i.id));
             }
@@ -302,5 +412,115 @@ impl Stato {
     }
     pub fn persona_prova(&mut self, id: i64) {
         self.persona = Some(id);
+    }
+    pub fn multipla_prova(&mut self, si: bool) {
+        self.multipla = si;
+    }
+}
+
+/// Spese di sollecito e altri addebiti a carico del condòmino: si imputano ai versamenti prima di interessi e capitale.
+fn pannello_addebiti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64) {
+    let spese = c.db.spese_dovute(c.cond, pers).unwrap_or_default();
+    egui::CollapsingHeader::new(format!("Spese di sollecito e altri addebiti ({})", spese.len())).id_salt("inc_addebiti").show(ui, |ui| {
+        for (id, data, descr, residuo) in &spese {
+            ui.horizontal(|ui| {
+                ui.label(format!("{} – {}: da pagare {}", data_it(data), descr, format_eur(*residuo)));
+                if mini(ui, "Elimina") {
+                    let r = c.db.elimina_addebito(*id);
+                    c.esito(r, "Addebito eliminato");
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut st.add_descr).desired_width(200.0).hint_text("Descrizione"));
+            ui.add(egui::TextEdit::singleline(&mut st.add_importo).desired_width(80.0).hint_text("0,00"));
+            if ui.button("Addebita").clicked() {
+                match (parse_eur(&st.add_importo), data_iso(&st.data)) {
+                    (Some(imp), Some(d)) => {
+                        let r = c.db.registra_addebito(c.cond, pers, &d, &st.add_descr, imp);
+                        if c.esito(r, "Addebito registrato").is_some() {
+                            st.add_importo.clear();
+                        }
+                    }
+                    _ => c.errore("Importo o data non validi"),
+                }
+            }
+        });
+    });
+}
+
+/// Più versamenti in una volta (es. bonifici di una giornata): si registrano tutti o nessuno.
+fn multipla(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)], conti: &[(i64, String)]) {
+    ui.label("Inserisci i versamenti ricevuti: ognuno viene imputato alle rate del condòmino (spese e interessi per primi, poi dalla rata più vecchia).");
+    egui::Grid::new("g_multi_t").num_columns(2).show(ui, |ui| {
+        campo(ui, "Data (GG/MM/AAAA)", &mut st.data);
+        ui.label("Conto corrente");
+        scegli(ui, "inc_cc_m", &mut st.conto, conti, "");
+        ui.end_row();
+    });
+    ui.checkbox(&mut st.accessori, "Imputa prima spese e interessi di mora dovuti (art. 1194 c.c.)");
+    ui.add_space(4.0);
+    let mut rimuovi: Option<usize> = None;
+    egui::Grid::new("g_multi").striped(true).num_columns(5).show(ui, |ui| {
+        for h in ["Condòmino", "Importo (€)", "Metodo", "Note", ""] {
+            ui.strong(h);
+        }
+        ui.end_row();
+        for (i, r) in st.righe_multi.iter_mut().enumerate() {
+            scegli(ui, &format!("inc_m_p{}", i), &mut r.persona, persone, "");
+            ui.add(egui::TextEdit::singleline(&mut r.importo).desired_width(90.0).hint_text("0,00"));
+            if r.metodo.is_empty() {
+                r.metodo = "bonifico".into();
+            }
+            scegli_str(ui, &format!("inc_m_m{}", i), &mut r.metodo, &["bonifico", "contanti", "assegno", "bollettino", "pagoPA", "altro"]);
+            ui.add_sized([180.0, 22.0], egui::TextEdit::singleline(&mut r.note));
+            if mini(ui, "✖") {
+                rimuovi = Some(i);
+            }
+            ui.end_row();
+        }
+    });
+    if let Some(i) = rimuovi {
+        st.righe_multi.remove(i);
+    }
+    let totale: Cents = st.righe_multi.iter().filter_map(|r| parse_eur(&r.importo)).sum();
+    ui.horizontal(|ui| {
+        if ui.button("+ Riga").clicked() {
+            st.righe_multi.push(RigaMulti::default());
+        }
+        ui.label(RichText::new(format!("Totale: {}", format_eur(totale))).strong());
+    });
+    ui.add_space(6.0);
+    if ui.button(RichText::new("Registra tutti i versamenti").strong()).clicked() {
+        let Some(data) = data_iso(&st.data) else {
+            c.errore("Data non valida (GG/MM/AAAA)");
+            return;
+        };
+        let mut v = vec![];
+        for (i, r) in st.righe_multi.iter().enumerate() {
+            if r.persona.is_none() && r.importo.trim().is_empty() {
+                continue;
+            }
+            let (Some(p), Some(imp)) = (r.persona, parse_eur(&r.importo)) else {
+                c.errore(&format!("Riga {}: scegli il condòmino e un importo valido", i + 1));
+                return;
+            };
+            v.push(NuovoIncasso {
+                condominio_id: c.cond,
+                persona_id: p,
+                conto_corrente_id: st.conto,
+                data: data.clone(),
+                importo: imp,
+                metodo: r.metodo.clone(),
+                note: r.note.clone(),
+                imputa_accessori: st.accessori,
+                ..Default::default()
+            });
+        }
+        let n = v.len();
+        let r = c.db.registra_incassi_multipli(&v);
+        if c.esito(r, &format!("{} versamenti registrati", n)).is_some() {
+            st.righe_multi = vec![RigaMulti::default(); 5];
+        }
     }
 }

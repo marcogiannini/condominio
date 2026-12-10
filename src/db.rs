@@ -586,7 +586,30 @@ INSERT INTO regola_voto(nome,c1_partecipanti,c1_millesimi,c2_intervenuti,c2_part
   ('Unanimità',1000000,1000000,1000000,1000000,1000000);
 "#;
 
-pub const VERSIONE_SCHEMA: i64 = 4;
+const SCHEMA_V5: &str = r#"
+-- Spese a carico di un condòmino (es. spese di sollecito), da imputare ai versamenti prima di interessi e capitale (art. 1194 c.c.).
+CREATE TABLE addebito(
+  id INTEGER PRIMARY KEY,
+  condominio_id INTEGER NOT NULL REFERENCES condominio(id) ON DELETE CASCADE,
+  persona_id INTEGER NOT NULL REFERENCES persona(id),
+  data TEXT NOT NULL,
+  descrizione TEXT NOT NULL,
+  importo_cents INTEGER NOT NULL CHECK(importo_cents > 0)
+);
+-- Quota di un incasso imputata a spese o interessi di mora (il resto va a capitale: tabella allocazione).
+CREATE TABLE incasso_accessorio(
+  id INTEGER PRIMARY KEY,
+  incasso_id INTEGER NOT NULL REFERENCES incasso(id) ON DELETE CASCADE,
+  tipo TEXT NOT NULL CHECK(tipo IN ('spese','interessi')),
+  rata_id INTEGER REFERENCES rata(id),
+  addebito_id INTEGER REFERENCES addebito(id),
+  importo_cents INTEGER NOT NULL CHECK(importo_cents > 0)
+);
+CREATE INDEX idx_inc_acc_rata ON incasso_accessorio(rata_id);
+ALTER TABLE incasso ADD COLUMN unita_id INTEGER REFERENCES unita(id);
+"#;
+
+pub const VERSIONE_SCHEMA: i64 = 5;
 
 impl Db {
     pub fn apri(percorso: &Path, archivio_dir: &Path) -> Result<Db> {
@@ -626,7 +649,7 @@ impl Db {
     pub fn migra_a(&self, massima: i64) -> Result<()> {
         self.conn.execute_batch("PRAGMA foreign_keys=ON;")?;
         let v: i64 = self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4)] {
+        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5)] {
             if v >= versione || versione > massima {
                 continue;
             }

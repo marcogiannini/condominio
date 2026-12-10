@@ -149,7 +149,7 @@ impl Db {
                 importo,
                 residuo,
                 giorni_ritardo: giorni,
-                interessi: self.interessi_rata(rata_id, oggi)?,
+                interessi: (self.interessi_rata(rata_id, oggi)? - self.interessi_pagati_rata(rata_id)?).max(0),
             });
         }
         Ok(out)

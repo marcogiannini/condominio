@@ -213,3 +213,100 @@ fn fondi_accantonamento_utilizzo_smobilizzo_e_riallineamento() {
     assert_eq!(est.last().unwrap().saldo, s.db.saldo_conto_corrente(s.cc).unwrap());
     assert!(s.db.html_estratto_conto_risorsa(s.cc, None, None).unwrap().contains("Pagamento"));
 }
+
+// ---------------------------------------------------------------- versamenti avanzati
+
+use condominio::incassi::{NuovoIncasso, Ordine};
+
+fn incasso(s: &S, persona: i64, data: &str, importo: Cents) -> NuovoIncasso {
+    NuovoIncasso { condominio_id: s.cond, persona_id: persona, conto_corrente_id: Some(s.cc), data: data.into(), importo, metodo: "bonifico".into(), ..Default::default() }
+}
+
+#[test]
+fn incasso_su_una_sola_unita_e_ordine_ordinarie_straordinarie() {
+    let s = scenario();
+    // Rossi possiede anche l'unità 2 (oltre alla 1): due unità, rate su entrambe
+    s.db.aggiungi_titolarita(s.unita[1], s.rossi, "proprietario", 500_000, false).unwrap();
+    let p = piano(&s, 2);
+    s.db.attiva_piano(p).unwrap();
+    let straord = s.db.crea_piano(&Piano { esercizio_id: s.es, nome: "Lavori".into(), tipo: "straordinario".into(), delibera_id: Some(s.delibera), n_rate: 1, prima_scadenza: "28/02/2026".into(), cadenza_mesi: 1, ..Default::default() }).unwrap();
+    s.db.imposta_voce_piano(straord, s.voce, 10_000).unwrap();
+    s.db.attiva_piano(straord).unwrap();
+
+    // solo l'unità 2: l'imputazione automatica non tocca le rate dell'unità 1
+    let mut n = incasso(&s, s.rossi, "2026-02-01", 1_000);
+    n.unita_id = Some(s.unita[1]);
+    let imp = s.db.anteprima_imputazione(&n, 1_000).unwrap();
+    assert!(!imp.capitale.is_empty() && imp.capitale.iter().all(|(r, _)| r.unita_id == s.unita[1]));
+
+    // ordine: con «prima le straordinarie» la prima rata imputata è del piano straordinario, anche se scade dopo
+    let mut n = incasso(&s, s.rossi, "2026-02-01", 100);
+    n.ordine = Ordine::StraordinarieAnzitutto;
+    let imp = s.db.anteprima_imputazione(&n, 100).unwrap();
+    assert_eq!(imp.capitale[0].0.piano_tipo, "straordinario");
+    n.ordine = Ordine::Scadenza;
+    let imp = s.db.anteprima_imputazione(&n, 100).unwrap();
+    assert_eq!(imp.capitale[0].0.piano_tipo, "ordinario");
+
+    // solo un piano
+    n.piano_id = Some(straord);
+    let imp = s.db.anteprima_imputazione(&n, 100).unwrap();
+    assert!(imp.capitale.iter().all(|(r, _)| r.piano_id == straord));
+}
+
+#[test]
+fn spese_e_interessi_di_mora_si_imputano_prima_del_capitale() {
+    let s = scenario();
+    let p = piano(&s, 1);
+    s.db.attiva_piano(p).unwrap();
+    let rata = s.db.rate_aperte(s.cond, s.bianchi).unwrap()[0].clone();
+    // spese di sollecito di 10 €
+    s.db.registra_addebito(s.cond, s.bianchi, "2026-03-01", "Spese di sollecito", 1_000).unwrap();
+    assert!(s.db.registra_addebito(s.cond, s.bianchi, "2026-03-01", "x", 0).is_err());
+    // paga con molto ritardo: gli interessi sono maturati
+    let data = "2026-12-31";
+    let interessi = s.db.interessi_dovuti(s.cond, s.bianchi, parse_data(data).unwrap()).unwrap();
+    assert_eq!(interessi.len(), 1);
+    let int = interessi[0].2;
+    assert!(int > 0);
+    let versa = 1_000 + int + 5_000;
+    let mut n = incasso(&s, s.bianchi, data, versa);
+    n.imputa_accessori = true;
+    let id = s.db.registra_incasso(&n).unwrap();
+    // 10 € spese + interessi + 50 € di capitale
+    let riga = s.db.elenco_incassi(s.cond, Some(s.bianchi)).unwrap().into_iter().find(|i| i.id == id).unwrap();
+    assert_eq!(riga.accessori, 1_000 + int);
+    assert_eq!(riga.allocato, 5_000);
+    assert_eq!(s.db.rate_aperte(s.cond, s.bianchi).unwrap()[0].residuo(), rata.residuo() - 5_000);
+    // niente più spese né interessi dovuti
+    assert!(s.db.spese_dovute(s.cond, s.bianchi).unwrap().is_empty());
+    assert!(s.db.interessi_dovuti(s.cond, s.bianchi, parse_data(data).unwrap()).unwrap().is_empty());
+    // la ricevuta mostra le tre voci
+    let h = s.db.html_ricevuta_incasso(id).unwrap();
+    if let Ok(dir) = std::env::var("STAMPE_OUT") {
+        std::fs::write(format!("{dir}/ricevuta.html"), &h).unwrap();
+    }
+    assert!(h.contains("Spese di sollecito") && h.contains("Interessi di mora") && h.contains("Totale imputato"));
+    // lo storno riporta tutto com'era
+    s.db.storna_incasso(id, data).unwrap();
+    assert_eq!(s.db.spese_dovute(s.cond, s.bianchi).unwrap().len(), 1);
+    assert_eq!(s.db.interessi_dovuti(s.cond, s.bianchi, parse_data(data).unwrap()).unwrap()[0].2, int);
+    assert!(s.db.html_ricevuta_incasso(id).unwrap().contains("ANNULLATA"));
+}
+
+#[test]
+fn piu_versamenti_insieme_tutti_o_nessuno() {
+    let s = scenario();
+    let p = piano(&s, 1);
+    s.db.attiva_piano(p).unwrap();
+    let ok = vec![incasso(&s, s.rossi, "2026-02-01", 10_000), incasso(&s, s.bianchi, "2026-02-01", 5_000)];
+    let ids = s.db.registra_incassi_multipli(&ok).unwrap();
+    assert_eq!(ids.len(), 2);
+    // la seconda riga è sbagliata (nessun conto): non deve restare nemmeno la prima
+    let mut sbagliato = incasso(&s, s.verdi, "2026-02-02", 1_000);
+    sbagliato.conto_corrente_id = None;
+    let prima = s.db.elenco_incassi(s.cond, None).unwrap().len();
+    let err = s.db.registra_incassi_multipli(&[incasso(&s, s.verdi, "2026-02-02", 2_000), sbagliato]).unwrap_err().to_string();
+    assert!(err.starts_with("Riga 2"), "{err}");
+    assert_eq!(s.db.elenco_incassi(s.cond, None).unwrap().len(), prima);
+}
