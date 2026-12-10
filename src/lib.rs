@@ -26,6 +26,7 @@ pub mod scadenzario;
 pub mod segnalazioni;
 pub mod rendiconto;
 pub mod stampe;
+pub mod versamenti;
 pub mod ui;
 pub mod util;
 

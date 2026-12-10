@@ -51,3 +51,19 @@ fn bilanci_individuali_uno_per_condomino_e_quadrano() {
         std::fs::write(format!("{dir}/individuali.html"), &tutti).unwrap();
     }
 }
+
+#[test]
+fn situazione_versamenti_generale_e_individuale() {
+    let (db, _, es) = demo();
+    let h = db.html_situazione_versamenti(es, false).unwrap();
+    assert!(h.contains("Riepilogo per condòmino") && h.contains("Rata per rata"));
+    let solo = db.html_situazione_versamenti(es, true).unwrap();
+    assert!(solo.contains("limitata ai condòmini"));
+    let persone = db.posizioni_esercizio(es, condominio::rendiconto::Base::Consuntivo).unwrap();
+    let ind = db.html_versamenti_persona(es, persone[0].persona_id).unwrap();
+    assert!(ind.contains("I versamenti registrati"));
+    if let Ok(dir) = std::env::var("STAMPE_OUT") {
+        std::fs::write(format!("{dir}/versamenti.html"), &h).unwrap();
+        std::fs::write(format!("{dir}/versamenti_persona.html"), &ind).unwrap();
+    }
+}

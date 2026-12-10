@@ -65,6 +65,14 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     };
     let nome = persone.iter().find(|x| x.0 == pers).map(|x| x.1.clone()).unwrap_or_default();
     let sit = c.db.situazione_persona(c.cond, pers).unwrap_or_default();
+    if let Some(es) = c.esercizio {
+        if ui.button("Stampa situazione versamenti").clicked() {
+            match c.db.html_versamenti_persona(es, pers) {
+                Ok(h) => apri_html(c, "situazione_versamenti", &h),
+                Err(e) => c.err(e),
+            }
+        }
+    }
     ui.horizontal_wrapped(|ui| {
         ui.label(format!("Dovuto: {}", format_eur(sit.dovuto)));
         ui.separator();

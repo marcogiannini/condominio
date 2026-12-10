@@ -146,6 +146,18 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 Err(e) => c.err(e),
             }
         }
+        if azione(ui, "📋", BLU, "Situazione versamenti") {
+            match c.db.html_situazione_versamenti(es, false) {
+                Ok(h) => apri_html(c, "situazione_versamenti", &h),
+                Err(e) => c.err(e),
+            }
+        }
+        if azione(ui, "📋", ARANCIO_ICONA, "Solo da versare") {
+            match c.db.html_situazione_versamenti(es, true) {
+                Ok(h) => apri_html(c, "rate_da_versare", &h),
+                Err(e) => c.err(e),
+            }
+        }
         if azione(ui, "📗", VERDE_ICONA, "Excel") {
             esporta_csv(c, "rate", &colonne, &righe);
         }
