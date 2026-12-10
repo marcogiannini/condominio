@@ -375,7 +375,7 @@ CREATE TABLE conguaglio_credito(
 );
 "#;
 
-/// Schema v3: modello "Domustudio" (movimenti di gestione) al posto della partita doppia, riparti su più tabelle.
+/// Schema v3: movimenti di gestione al posto della partita doppia, riparti su più tabelle.
 /// Le scritture contabili esistenti vengono convertite nei movimenti dei conti correnti (nessun dato bancario si perde).
 const SCHEMA_V3: &str = r#"
 CREATE TABLE movimento_gestione(
@@ -456,7 +456,7 @@ CREATE TABLE voce_riduzione(
 );
 "#;
 
-/// Schema v4: funzioni del manuale Domustudio — attribuzione proprietario/conduttore per conto, eccezioni, saldi precedenti,
+/// Schema v4: gestione avanzata — attribuzione proprietario/conduttore per conto, eccezioni, saldi precedenti,
 /// tipi di esercizio, preventivo gestione successiva, risorse e fondi, parti comuni (servizi), modelli e archivio comunicazioni,
 /// archivio fornitori esteso (DURC, K730), scadenze e pagamenti parziali delle fatture.
 const SCHEMA_V4: &str = r#"

@@ -1,4 +1,4 @@
-//! Attribuzione delle spese tra i soggetti dell'unità (manuale Domustudio: «Coefficienti di attribuzione degli importi»,
+//! Attribuzione delle spese tra i soggetti dell'unità (coefficienti di attribuzione degli importi,
 //! «Eccezioni nelle ripartizioni», «Subentri»).
 //!
 //! La quota di un'unità su una voce di spesa si divide tra i ruoli Pr (proprietario), Co (conduttore), Us (usufruttuario)

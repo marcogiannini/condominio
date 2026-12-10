@@ -1,4 +1,4 @@
-//! Struttura di navigazione, ispirata a Danea Domustudio:
+//! Struttura di navigazione:
 //! barra dei menu, barra dei pulsanti-sezione e, per ogni sezione, le viste (schede) disponibili.
 
 use super::Sezione;
@@ -31,7 +31,7 @@ const VERDE: Color32 = Color32::from_rgb(50, 150, 70);
 const ARANCIO: Color32 = Color32::from_rgb(230, 140, 20);
 const GRIGIO: Color32 = Color32::from_rgb(90, 90, 100);
 
-/// Pulsanti della barra principale, nello stesso ordine di Domustudio:
+/// Pulsanti della barra principale:
 /// Agenda … Movimenti | Attività … Fornitori | Calc., Pubblica, Aiuto.
 pub static GRUPPI: &[Gruppo] = &[
     Gruppo { nome: "Agenda", icona: "📅", colore: ROSSO, voci: &[v(S::Agenda, None, "Agenda"), v(S::Dashboard, None, "Cruscotto e notifiche")] },

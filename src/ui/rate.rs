@@ -1,4 +1,4 @@
-//! Rate: matrice condòmino × rata (come la schermata «Rate» di Domustudio), con totali dovuto, versato, saldo e scaduto.
+//! Rate: matrice condòmino × rata, con totali dovuto, versato, saldo e scaduto.
 
 use super::elenco::*;
 use super::*;

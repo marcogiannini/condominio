@@ -1,4 +1,4 @@
-//! Funzioni del manuale Domustudio: attribuzione proprietario/conduttore, eccezioni, subentri, esercizi, fondi.
+//! Funzioni avanzate: attribuzione proprietario/conduttore, eccezioni, subentri, esercizi, fondi.
 
 use condominio::anagrafica::*;
 use condominio::attribuzione::Coefficienti;

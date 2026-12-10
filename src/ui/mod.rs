@@ -602,7 +602,7 @@ impl App {
         cmd
     }
 
-    /// Barra dei pulsanti in stile Domustudio: Agenda … Movimenti | Attività … Fornitori | Calc., Pubblica, Aiuto.
+    /// Barra dei pulsanti : Agenda … Movimenti | Attività … Fornitori | Calc., Pubblica, Aiuto.
     fn barra_sezioni(&mut self, ctx: &egui::Context) {
         let mut scelto: Option<usize> = None;
         let mut cmd: Option<Cmd> = None;
@@ -641,7 +641,7 @@ impl App {
         }
     }
 
-    /// Titolo della finestra: «Gestione Condominio > Condominio > Esercizio (dal – al)», come Domustudio.
+    /// Titolo della finestra: «Gestione Condominio > Condominio > Esercizio (dal – al)».
     fn aggiorna_titolo(&mut self, ctx: &egui::Context) {
         let mut t = String::from("Gestione Condominio");
         if let Some(c) = self.condomini.iter().find(|c| Some(c.id) == self.cond) {

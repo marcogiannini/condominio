@@ -1,5 +1,5 @@
 //! Condomìni: albero condominio → esercizi a sinistra, scheda con le schede «Dati generali»,
-//! «Struttura», «Risorse e fondi», «Altri dati» a destra (come in Domustudio).
+//! «Struttura», «Risorse e fondi», «Altri dati» a destra.
 
 use super::elenco::*;
 use super::*;

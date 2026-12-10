@@ -1,4 +1,4 @@
-//! Movimenti di gestione (modello Domustudio): ogni entrata e uscita sui conti correnti del condominio.
+//! Movimenti di gestione (per esercizio): ogni entrata e uscita sui conti correnti del condominio.
 //!
 //! Non c'è partita doppia: la liquidità è la somma dei movimenti, i crediti verso i condòmini derivano dalle rate,
 //! il Salvadanaio dai suoi movimenti e i debiti verso i fornitori dalle fatture da pagare.

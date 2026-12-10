@@ -2,9 +2,9 @@
 
 Gestionale condominiale **nativo** scritto in Rust (interfaccia egui, database SQLite incorporato).
 Nessun server, nessuna installazione: i dati restano sul computer dell'amministratore.
-Ispirato per funzioni e flusso di lavoro a [kondomanager-free](https://github.com/vince844/kondomanager-free).
+Per le funzioni di base si è fatto riferimento a [kondomanager-free](https://github.com/vince844/kondomanager-free).
 
-## Modello di lavoro (sul modello di Domustudio)
+## Modello di lavoro
 
 Si lavora **per esercizio**, senza partita doppia: preventivo → rate → incassi/pagamenti (movimenti di gestione) →
 consuntivo → conguaglio.
@@ -68,14 +68,14 @@ Contengono `condominio.db` e la cartella `archivio/` con i documenti. Backup dal
 
 ## Limiti noti
 
-* Applicazione monoutente su un solo computer. Non ci sono i servizi cloud di Domustudio (portale/app condòmini
-  Multidomus, addebiti SDD, bonifici ai fornitori dal programma, postalizzazione, SMS/VoIP): le segnalazioni le registra
+* Applicazione monoutente su un solo computer. Non ci sono servizi cloud (portale/app condòmini
+  addebiti SDD, bonifici ai fornitori dal programma, postalizzazione, SMS/VoIP): le segnalazioni le registra
   l'amministratore e le comunicazioni passano da stampa ed e-mail SMTP.
 * Il 770 e la CU sono prospetti di supporto: la trasmissione telematica resta a carico del professionista.
 * I controlli di conformità sono un ausilio, non un parere professionale. Verifica con un commercialista
   scadenze, codici tributo e aliquote prima dell'uso reale.
 
-## Navigazione (stile Domustudio)
+## Navigazione
 
 - **Barra dei menu**: File, Preventivo, Consuntivo, Comunicazioni, Fisco, Strumenti, ?
 - **Barra dei pulsanti**: Agenda, Condomìni, Unità, Tabelle, Conti, Rate, Movimenti, Attività, Archivio, Assemblee, Persone, Fornitori. Ogni pulsante apre una riga di viste (es. Movimenti → Gestione, Fatture, Versamento rate, Personali, Giroconti, Operazioni su fondi, Banca).

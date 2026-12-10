@@ -1,4 +1,4 @@
-//! Agenda: pagina iniziale in stile Domustudio (intestazione dello studio + elenco delle scadenze).
+//! Agenda: pagina iniziale (intestazione dello studio + elenco delle scadenze).
 
 use super::elenco::*;
 use super::*;

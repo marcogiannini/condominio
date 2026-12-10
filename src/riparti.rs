@@ -1,4 +1,4 @@
-//! Riparti flessibili (come in Domustudio): una voce di spesa può essere suddivisa su più tabelle millesimali
+//! Riparti flessibili: una voce di spesa può essere suddivisa su più tabelle millesimali
 //! e ogni unità può essere esclusa o ridotta (es. il piano terra non usa l'ascensore).
 //!
 //! Il riparto è unico per piani rate e consuntivo: stessa regola, stessi importi.

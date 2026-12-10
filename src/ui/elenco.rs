@@ -1,4 +1,4 @@
-//! Componenti grafici in stile Domustudio: elenco a righe gialle con riga selezionata ambra,
+//! Componenti grafici per l'interfaccia: elenco a righe gialle con riga selezionata ambra,
 //! schede (tab) a bordo, pannello di dettaglio a destra, barra delle azioni in basso.
 
 use super::*;
@@ -209,7 +209,7 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
     esito
 }
 
-/// Schede a bordo, come in Domustudio («Dati generali», «Struttura», …).
+/// Schede a bordo («Dati generali», «Struttura», …).
 pub fn schede(ui: &mut Ui, corrente: &mut usize, nomi: &[&str]) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -338,7 +338,7 @@ pub fn esporta_csv(c: &mut Ctx, nome: &str, cols: &[Col], righe: &[Riga]) {
     }
 }
 
-/// Colori delle icone, per imitare la barra colorata di Domustudio.
+/// Colori delle icone.
 pub const BLU: Color32 = Color32::from_rgb(40, 110, 190);
 pub const ROSSO_ICONA: Color32 = Color32::from_rgb(210, 50, 40);
 pub const VERDE_ICONA: Color32 = Color32::from_rgb(50, 150, 70);
