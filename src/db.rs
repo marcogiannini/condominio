@@ -456,7 +456,137 @@ CREATE TABLE voce_riduzione(
 );
 "#;
 
-pub const VERSIONE_SCHEMA: i64 = 3;
+/// Schema v4: funzioni del manuale Domustudio — attribuzione proprietario/conduttore per conto, eccezioni, saldi precedenti,
+/// tipi di esercizio, preventivo gestione successiva, risorse e fondi, parti comuni (servizi), modelli e archivio comunicazioni,
+/// archivio fornitori esteso (DURC, K730), scadenze e pagamenti parziali delle fatture.
+const SCHEMA_V4: &str = r#"
+ALTER TABLE esercizio ADD COLUMN tipo TEXT NOT NULL DEFAULT 'ordinario';
+
+ALTER TABLE voce_spesa ADD COLUMN succ_base TEXT NOT NULL DEFAULT '';
+ALTER TABLE voce_spesa ADD COLUMN succ_ppm INTEGER NOT NULL DEFAULT 1000000;
+ALTER TABLE voce_spesa ADD COLUMN succ_fisso_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE voce_spesa ADD COLUMN criterio_subentri TEXT NOT NULL DEFAULT 'giorni';
+ALTER TABLE voce_spesa ADD COLUMN imprevisto INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE voce_spesa ADD COLUMN agevolazione TEXT NOT NULL DEFAULT '';
+
+-- Coefficienti di attribuzione tra i ruoli (Pr, Co, Us, As): parti o percentuali. Senza riga: paga il proprietario.
+CREATE TABLE voce_attribuzione(
+  voce_id INTEGER PRIMARY KEY REFERENCES voce_spesa(id) ON DELETE CASCADE,
+  pr INTEGER NOT NULL DEFAULT 100, co INTEGER NOT NULL DEFAULT 0, us INTEGER NOT NULL DEFAULT 0, altro INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE voce_eccezione(
+  voce_id INTEGER NOT NULL REFERENCES voce_spesa(id) ON DELETE CASCADE,
+  unita_id INTEGER NOT NULL REFERENCES unita(id) ON DELETE CASCADE,
+  pr INTEGER NOT NULL DEFAULT 100, co INTEGER NOT NULL DEFAULT 0, us INTEGER NOT NULL DEFAULT 0, altro INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(voce_id, unita_id)
+);
+
+-- Saldi precedenti (negativo = debito del condòmino, positivo = credito).
+CREATE TABLE saldo_iniziale(
+  esercizio_id INTEGER NOT NULL REFERENCES esercizio(id) ON DELETE CASCADE,
+  persona_id INTEGER NOT NULL REFERENCES persona(id),
+  unita_id INTEGER NOT NULL DEFAULT 0,
+  importo_cents INTEGER NOT NULL,
+  PRIMARY KEY(esercizio_id, persona_id, unita_id)
+);
+
+-- Titolarità: aggiunge il ruolo «altro soggetto».
+CREATE TABLE titolarita_nuova(
+  id INTEGER PRIMARY KEY,
+  unita_id INTEGER NOT NULL REFERENCES unita(id) ON DELETE CASCADE,
+  persona_id INTEGER NOT NULL REFERENCES persona(id),
+  ruolo TEXT NOT NULL CHECK(ruolo IN ('proprietario','inquilino','usufruttuario','altro')),
+  quota_ppm INTEGER NOT NULL DEFAULT 1000000 CHECK(quota_ppm > 0 AND quota_ppm <= 1000000),
+  paga_spese INTEGER NOT NULL DEFAULT 0,
+  dal TEXT, al TEXT
+);
+INSERT INTO titolarita_nuova(id,unita_id,persona_id,ruolo,quota_ppm,paga_spese,dal,al)
+  SELECT id,unita_id,persona_id,ruolo,quota_ppm,paga_spese,dal,al FROM titolarita;
+DROP TABLE titolarita;
+ALTER TABLE titolarita_nuova RENAME TO titolarita;
+
+ALTER TABLE unita ADD COLUMN pertinenza_di INTEGER;
+ALTER TABLE unita ADD COLUMN palazzina TEXT NOT NULL DEFAULT '';
+ALTER TABLE unita ADD COLUMN subalterno TEXT NOT NULL DEFAULT '';
+ALTER TABLE persona ADD COLUMN pec TEXT NOT NULL DEFAULT '';
+
+-- Risorse (conti correnti/cassa) e fondi.
+ALTER TABLE conto_corrente ADD COLUMN saldo_iniziale_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE conto_corrente ADD COLUMN limite_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE conto_corrente ADD COLUMN tipo_risorsa TEXT NOT NULL DEFAULT 'banca';
+ALTER TABLE conto_corrente ADD COLUMN predefinita INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE conto_corrente ADD COLUMN deposito_id INTEGER;
+ALTER TABLE conto_corrente ADD COLUMN codice_sia TEXT NOT NULL DEFAULT '';
+CREATE TABLE fondo(
+  id INTEGER PRIMARY KEY,
+  condominio_id INTEGER NOT NULL REFERENCES condominio(id) ON DELETE CASCADE,
+  conto_corrente_id INTEGER REFERENCES conto_corrente(id) ON DELETE SET NULL,
+  nome TEXT NOT NULL, saldo_iniziale_cents INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(condominio_id, nome)
+);
+CREATE TABLE operazione_fondo(
+  id INTEGER PRIMARY KEY,
+  condominio_id INTEGER NOT NULL REFERENCES condominio(id) ON DELETE CASCADE,
+  esercizio_id INTEGER REFERENCES esercizio(id) ON DELETE SET NULL,
+  fondo_id INTEGER NOT NULL REFERENCES fondo(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  tipo TEXT NOT NULL CHECK(tipo IN ('accantonamento','utilizzo','smobilizzo')),
+  importo_cents INTEGER NOT NULL CHECK(importo_cents > 0),
+  descrizione TEXT NOT NULL DEFAULT '',
+  voce_id INTEGER REFERENCES voce_spesa(id) ON DELETE SET NULL
+);
+
+-- Fornitori: stato, DURC, quadro AC/K730, codice tributo; fatture: scadenza e pagamento parziale.
+ALTER TABLE fornitore ADD COLUMN attivo INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE fornitore ADD COLUMN durc_stato TEXT NOT NULL DEFAULT '';
+ALTER TABLE fornitore ADD COLUMN durc_scadenza TEXT;
+ALTER TABLE fornitore ADD COLUMN includi_k730 INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE fornitore ADD COLUMN attivita TEXT NOT NULL DEFAULT '';
+ALTER TABLE fattura ADD COLUMN scadenza TEXT;
+ALTER TABLE fattura ADD COLUMN pagato_cents INTEGER NOT NULL DEFAULT 0;
+
+-- Parti comuni: impianti e servizi con contratto e periodicità degli interventi (finiscono in agenda).
+CREATE TABLE servizio(
+  id INTEGER PRIMARY KEY,
+  condominio_id INTEGER NOT NULL REFERENCES condominio(id) ON DELETE CASCADE,
+  parte_comune TEXT NOT NULL, nome TEXT NOT NULL,
+  fornitore_id INTEGER REFERENCES fornitore(id) ON DELETE SET NULL,
+  contratto TEXT NOT NULL DEFAULT '', scadenza_contratto TEXT,
+  periodicita_mesi INTEGER NOT NULL DEFAULT 0, ultimo_intervento TEXT,
+  pubblicato INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT ''
+);
+
+-- Comunicazioni: modelli con campi unione e archivio con protocollo.
+CREATE TABLE modello_comunicazione(
+  id INTEGER PRIMARY KEY,
+  condominio_id INTEGER REFERENCES condominio(id) ON DELETE CASCADE,   -- NULL = tutti i condomìni
+  nome TEXT NOT NULL, tipo TEXT NOT NULL DEFAULT 'lettera', oggetto TEXT NOT NULL DEFAULT '', corpo TEXT NOT NULL
+);
+CREATE TABLE archivio_comunicazione(
+  id INTEGER PRIMARY KEY,
+  condominio_id INTEGER NOT NULL REFERENCES condominio(id) ON DELETE CASCADE,
+  anno INTEGER NOT NULL, protocollo INTEGER NOT NULL,
+  persona_id INTEGER REFERENCES persona(id) ON DELETE SET NULL,
+  destinatario TEXT NOT NULL DEFAULT '', canale TEXT NOT NULL DEFAULT 'stampa',
+  oggetto TEXT NOT NULL, corpo TEXT NOT NULL, creato_il TEXT NOT NULL,
+  UNIQUE(condominio_id, anno, protocollo)
+);
+
+-- Regole di votazione assembleare (quorum per prima e seconda convocazione).
+CREATE TABLE regola_voto(
+  id INTEGER PRIMARY KEY,
+  nome TEXT NOT NULL UNIQUE,
+  c1_intervenuti INTEGER NOT NULL DEFAULT 0, c1_partecipanti INTEGER NOT NULL DEFAULT 0, c1_millesimi INTEGER NOT NULL DEFAULT 0,
+  c2_intervenuti INTEGER NOT NULL DEFAULT 0, c2_partecipanti INTEGER NOT NULL DEFAULT 0, c2_millesimi INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO regola_voto(nome,c1_partecipanti,c1_millesimi,c2_intervenuti,c2_partecipanti,c2_millesimi) VALUES
+  ('Ordinaria (art. 1136 c.2)',0,500000,500000,333333,333333),
+  ('Qualificata (art. 1136 c.3-4)',500000,500000,500000,333333,666667),
+  ('Innovazioni (art. 1120)',500000,666667,500000,500000,666667),
+  ('Unanimità',1000000,1000000,1000000,1000000,1000000);
+"#;
+
+pub const VERSIONE_SCHEMA: i64 = 4;
 
 impl Db {
     pub fn apri(percorso: &Path, archivio_dir: &Path) -> Result<Db> {
@@ -496,7 +626,7 @@ impl Db {
     pub fn migra_a(&self, massima: i64) -> Result<()> {
         self.conn.execute_batch("PRAGMA foreign_keys=ON;")?;
         let v: i64 = self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3)] {
+        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4)] {
             if v >= versione || versione > massima {
                 continue;
             }

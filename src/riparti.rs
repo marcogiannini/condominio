@@ -27,6 +27,10 @@ pub struct Riduzione {
 }
 
 impl Db {
+    pub fn voce_ancorata_pub(&self, voce: i64) -> Result<bool> {
+        self.voce_ancorata(voce)
+    }
+
     fn voce_ancorata(&self, voce: i64) -> Result<bool> {
         let n: i64 = self.conn.query_row(
             "SELECT COUNT(*) FROM piano_voce pv JOIN piano_rate p ON p.id=pv.piano_id WHERE pv.voce_id=?1 AND p.stato='attivo'",

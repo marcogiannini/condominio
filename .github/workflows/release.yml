@@ -2,15 +2,20 @@ name: Build
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
 
   windows:
@@ -19,22 +24,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked
-      - name: Versione portatile (zip)
+      - name: Versione portatile (zip) e installer
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/Gestione_Condominio_Portatile | Out-Null
           Copy-Item target/release/condominio.exe dist/Gestione_Condominio_Portatile/
           "Modalita portatile: i dati sono salvati nella cartella 'dati' accanto a questo programma." | Out-File dist/Gestione_Condominio_Portatile/portable.txt -Encoding utf8
           Compress-Archive -Path dist/Gestione_Condominio_Portatile -DestinationPath dist/Gestione_Condominio_Portatile.zip
-      - name: Installer (Inno Setup)
-        shell: pwsh
-        run: |
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/installer.iss
       - uses: actions/upload-artifact@v4
         with:
-          name: condominio-windows
+          name: windows
           path: |
             dist/Gestione_Condominio_Setup.exe
             dist/Gestione_Condominio_Portatile.zip
@@ -45,8 +48,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: bash packaging/build-appimage.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: condominio-linux-appimage
+          name: linux
           path: Gestione_Condominio-x86_64.AppImage
+
+  release:
+    needs: [windows, appimage]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Pubblica la release "ultima-versione"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete ultima-versione --cleanup-tag --yes || true
+          gh release create ultima-versione dist/* --target "$GITHUB_SHA" \
+            --title "Ultima versione (build automatica)" \
+            --notes "Compilata automaticamente dal commit $GITHUB_SHA. Setup.exe = installer Windows; Portatile.zip = versione portatile Windows; AppImage = Linux."

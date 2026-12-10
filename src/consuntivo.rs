@@ -116,13 +116,19 @@ impl Db {
     pub fn quote_consuntivo(&self, esercizio: i64) -> Result<Vec<QuotaPersona>> {
         let cond: i64 = self.conn.query_row("SELECT condominio_id FROM esercizio WHERE id=?1", [esercizio], |r| r.get(0))?;
         let righe = self.righe_consuntivo(esercizio)?;
-        let mut per_unita: BTreeMap<i64, Cents> = BTreeMap::new();
+        let (es_dal, es_al): (String, String) =
+            self.conn.query_row("SELECT dal,al FROM esercizio WHERE id=?1", [esercizio], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let (dal, al) = (parse_data(&es_dal).unwrap_or_else(oggi), parse_data(&es_al).unwrap_or_else(oggi));
+        // quota per (unità, coefficienti, criterio subentri)
+        let mut per_chiave: BTreeMap<(i64, Option<crate::attribuzione::Coefficienti>, bool), Cents> = BTreeMap::new();
         for r in righe.iter().filter(|r| r.foglia && r.consuntivo > 0) {
             if !self.voce_ripartibile(r.voce_id)? {
                 bail!("La voce «{} {}» ha spese registrate ma nessuna tabella millesimale: impossibile ripartire", r.codice, r.descrizione);
             }
+            let per_giorni = self.criterio_subentri_voce(r.voce_id) != "inizio";
             for (u, c) in self.riparto_voce(r.voce_id, r.consuntivo)? {
-                *per_unita.entry(u).or_insert(0) += c;
+                let coeff = self.coefficienti_applicabili(Some(r.voce_id), u)?;
+                *per_chiave.entry((u, coeff, per_giorni)).or_insert(0) += c;
             }
         }
         // direttamente imputate a un capitolo che ha sottovoci: non ripartibili
@@ -132,23 +138,25 @@ impl Db {
                 bail!("Il capitolo «{} {}» ha fatture imputate direttamente: sposta le fatture su una sottovoce", r.codice, r.descrizione);
             }
         }
+        let mut per_soggetto: BTreeMap<(i64, i64), Cents> = BTreeMap::new();
+        for ((unita, coeff, per_giorni), totale) in per_chiave {
+            for (persona, c) in self.soggetti_quota(coeff, unita, totale, dal, al, per_giorni)? {
+                *per_soggetto.entry((unita, persona)).or_insert(0) += c;
+            }
+        }
         let mut quote: BTreeMap<i64, QuotaPersona> = BTreeMap::new();
         let nome = |db: &Db, p: i64| -> Result<String> {
             Ok(db.conn.query_row("SELECT trim(cognome||' '||nome) FROM persona WHERE id=?1", [p], |r| r.get(0))?)
         };
-        for (unita, totale) in per_unita {
-            let pagatori = self.pagatori_unita(unita)?;
-            if pagatori.is_empty() {
-                bail!("L'unità {} non ha un proprietario/pagante: impossibile ripartire il consuntivo", unita);
+        let unita_tutte = self.elenco_unita(cond)?;
+        for ((unita, pers), parte) in per_soggetto {
+            let etichetta = unita_tutte.iter().find(|u| u.id == unita).map(|u| u.etichetta()).unwrap_or_default();
+            let q = quote.entry(pers).or_insert_with(|| QuotaPersona { persona_id: pers, ..Default::default() });
+            if q.persona.is_empty() {
+                q.persona = nome(self, pers)?;
             }
-            let etichetta = self.elenco_unita(cond)?.into_iter().find(|u| u.id == unita).map(|u| u.etichetta()).unwrap_or_default();
-            let pesi: Vec<i64> = pagatori.iter().map(|x| x.1).collect();
-            for ((pers, _), parte) in pagatori.iter().zip(ripartisci(totale, &pesi)) {
-                let q = quote.entry(*pers).or_insert_with(|| QuotaPersona { persona_id: *pers, ..Default::default() });
-                if q.persona.is_empty() {
-                    q.persona = nome(self, *pers)?;
-                }
-                q.consuntivo += parte;
+            q.consuntivo += parte;
+            if !q.unita.split(", ").any(|x| x == etichetta) {
                 if !q.unita.is_empty() {
                     q.unita.push_str(", ");
                 }

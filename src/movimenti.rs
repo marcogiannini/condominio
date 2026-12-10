@@ -69,7 +69,8 @@ impl Db {
 
     pub fn saldo_conto_corrente(&self, conto_corrente: i64) -> Result<Cents> {
         Ok(self.conn.query_row(
-            "SELECT COALESCE(SUM(importo_cents),0) FROM movimento_gestione WHERE conto_corrente_id=?1",
+            "SELECT (SELECT saldo_iniziale_cents FROM conto_corrente WHERE id=?1)
+                    + COALESCE((SELECT SUM(importo_cents) FROM movimento_gestione WHERE conto_corrente_id=?1),0)",
             [conto_corrente],
             |r| r.get(0),
         )?)

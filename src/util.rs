@@ -235,3 +235,8 @@ mod tests {
         assert_eq!(percentuale(12345, 400), 494); // 493,8 -> 494
     }
 }
+
+/// Percentuale da ppm (1_000_000 = 100%) con virgola italiana e senza zeri inutili.
+pub fn format_fixed_pct(ppm: i64) -> String {
+    format!("{:.4}", ppm as f64 / 10_000.0).trim_end_matches('0').trim_end_matches('.').replace('.', ",")
+}

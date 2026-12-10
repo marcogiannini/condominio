@@ -14,6 +14,8 @@ pub struct Esercizio {
     pub dal: String,
     pub al: String,
     pub stato: String,
+    /// ordinario, straordinario o ausiliario
+    pub tipo: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -90,14 +92,14 @@ impl Db {
         }
         if e.id == 0 {
             self.conn.execute(
-                "INSERT INTO esercizio(condominio_id,nome,dal,al) VALUES(?1,?2,?3,?4)",
-                params![e.condominio_id, e.nome.trim(), dal, al],
+                "INSERT INTO esercizio(condominio_id,nome,dal,al,tipo) VALUES(?1,?2,?3,?4,?5)",
+                params![e.condominio_id, e.nome.trim(), dal, al, if e.tipo.is_empty() { "ordinario" } else { e.tipo.as_str() }],
             )?;
             Ok(self.conn.last_insert_rowid())
         } else {
             self.conn.execute(
-                "UPDATE esercizio SET nome=?2,dal=?3,al=?4,stato=?5 WHERE id=?1",
-                params![e.id, e.nome.trim(), dal, al, e.stato],
+                "UPDATE esercizio SET nome=?2,dal=?3,al=?4,stato=?5,tipo=?6 WHERE id=?1",
+                params![e.id, e.nome.trim(), dal, al, e.stato, if e.tipo.is_empty() { "ordinario" } else { e.tipo.as_str() }],
             )?;
             Ok(e.id)
         }
@@ -106,7 +108,7 @@ impl Db {
     pub fn elenco_esercizi(&self, cond: i64) -> Result<Vec<Esercizio>> {
         let mut st = self
             .conn
-            .prepare("SELECT id,condominio_id,nome,dal,al,stato FROM esercizio WHERE condominio_id=?1 ORDER BY dal DESC")?;
+            .prepare("SELECT id,condominio_id,nome,dal,al,stato,tipo FROM esercizio WHERE condominio_id=?1 ORDER BY dal DESC")?;
         let v = st
             .query_map([cond], |r| {
                 Ok(Esercizio {
@@ -116,6 +118,7 @@ impl Db {
                     dal: r.get(3)?,
                     al: r.get(4)?,
                     stato: r.get(5)?,
+                    tipo: r.get(6)?,
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -176,6 +179,9 @@ impl Db {
 
     // ------------------------------------------------- piano dei conti (voci)
     pub fn salva_voce(&self, v: &VoceSpesa) -> Result<i64> {
+        if v.id == 0 {
+            self.esercizio_modificabile(v.esercizio_id)?;
+        }
         if v.codice.trim().is_empty() || v.descrizione.trim().is_empty() {
             bail!("Codice e descrizione sono obbligatori");
         }
@@ -274,7 +280,8 @@ impl Db {
         Ok(self.conn.query_row(
             "SELECT COALESCE((SELECT SUM(imponibile_cents+iva_cents) FROM fattura WHERE voce_id=?1 AND stato<>'stornata'),0)
                   + COALESCE((SELECT -SUM(importo_cents) FROM movimento_gestione
-                              WHERE voce_id=?1 AND origine='manuale' AND stornato=0),0)",
+                              WHERE voce_id=?1 AND origine='manuale' AND stornato=0),0)
+                  + COALESCE((SELECT SUM(importo_cents) FROM operazione_fondo WHERE voce_id=?1 AND tipo='accantonamento'),0)",
             [voce],
             |r| r.get(0),
         )?)
@@ -282,6 +289,7 @@ impl Db {
 
     // --------------------------------------------------------------- piani rate
     pub fn crea_piano(&self, p: &Piano) -> Result<i64> {
+        self.esercizio_modificabile(p.esercizio_id)?;
         if p.nome.trim().is_empty() {
             bail!("Il nome del piano è obbligatorio");
         }
@@ -408,43 +416,41 @@ impl Db {
         if voci.is_empty() {
             bail!("Il piano non contiene voci di spesa");
         }
-        let mut per_unita: BTreeMap<i64, Cents> = BTreeMap::new();
+        let (es_dal, _es_al): (String, String) =
+            self.conn.query_row("SELECT dal,al FROM esercizio WHERE id=?1", [p.esercizio_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let inizio = parse_data(&es_dal).unwrap_or_else(oggi);
+        // quota per (unità, coefficienti di attribuzione): le voci con la stessa attribuzione si sommano prima di dividere
+        let mut per_chiave: BTreeMap<(i64, Option<crate::attribuzione::Coefficienti>), Cents> = BTreeMap::new();
         for (voce_id, nome, importo) in voci {
             if !self.voce_ripartibile(voce_id)? {
                 bail!("La voce «{}» non ha una tabella millesimale associata", nome);
             }
             for (u, c) in self.riparto_voce(voce_id, importo)? {
-                *per_unita.entry(u).or_insert(0) += c;
+                let coeff = self.coefficienti_applicabili(Some(voce_id), u)?;
+                *per_chiave.entry((u, coeff)).or_insert(0) += c;
             }
         }
         let prima = parse_data(&p.prima_scadenza).ok_or_else(|| anyhow::anyhow!("Data di prima scadenza non valida"))?;
         let n = p.n_rate as usize;
-        let mut out = vec![];
-        for (unita, totale) in per_unita {
+        // il preventivo è assegnato ai soggetti presenti all'apertura dell'esercizio
+        let mut per_soggetto: BTreeMap<(i64, i64), Cents> = BTreeMap::new();
+        for ((unita, coeff), totale) in per_chiave {
             if totale == 0 {
                 continue;
             }
-            let pagatori = self.pagatori_unita(unita)?;
-            if pagatori.is_empty() {
-                bail!("L'unità {} non ha un proprietario/pagante: impossibile emettere le rate", unita);
+            for (persona, c) in self.soggetti_quota(coeff, unita, totale, inizio, inizio, false)? {
+                *per_soggetto.entry((unita, persona)).or_insert(0) += c;
             }
-            let pesi: Vec<i64> = pagatori.iter().map(|x| x.1).collect();
-            let quote = ripartisci(totale, &pesi); // pro-quota tra i co-intestatari
-            for (i, (persona, _)) in pagatori.iter().enumerate() {
-                let rate = ripartisci(quote[i], &vec![1; n]);
-                for (k, imp) in rate.iter().enumerate() {
-                    if *imp == 0 {
-                        continue;
-                    }
-                    let scad = aggiungi_mesi(prima, (k as i64 * p.cadenza_mesi) as u32);
-                    out.push(RataCalc {
-                        unita_id: unita,
-                        persona_id: *persona,
-                        numero: k as i64 + 1,
-                        scadenza: scad.format("%Y-%m-%d").to_string(),
-                        importo: *imp,
-                    });
+        }
+        let mut out = vec![];
+        for ((unita, persona), quota) in per_soggetto {
+            let rate = ripartisci(quota, &vec![1; n]);
+            for (k, imp) in rate.iter().enumerate() {
+                if *imp == 0 {
+                    continue;
                 }
+                let scad = aggiungi_mesi(prima, (k as i64 * p.cadenza_mesi) as u32);
+                out.push(RataCalc { unita_id: unita, persona_id: persona, numero: k as i64 + 1, scadenza: scad.format("%Y-%m-%d").to_string(), importo: *imp });
             }
         }
         Ok(out)

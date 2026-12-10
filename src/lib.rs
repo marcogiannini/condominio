@@ -2,14 +2,17 @@
 
 pub mod anagrafica;
 pub mod assemblee;
+pub mod attribuzione;
 pub mod banca;
 pub mod bacheca;
 pub mod consuntivo;
 pub mod db;
 pub mod demo;
+pub mod esercizi;
 pub mod documenti;
 pub mod fatturapa;
 pub mod fiscale;
+pub mod fondi;
 pub mod fornitori;
 pub mod importa;
 pub mod incassi;

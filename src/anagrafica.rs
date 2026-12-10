@@ -26,6 +26,7 @@ pub struct Persona {
     pub telefono: String,
     pub indirizzo: String,
     pub note: String,
+    pub pec: String,
 }
 
 impl Persona {
@@ -44,6 +45,9 @@ pub struct Unita {
     pub tipo: String,
     pub dati_catastali: String,
     pub note: String,
+    pub palazzina: String,
+    pub subalterno: String,
+    pub pertinenza_di: Option<i64>,
 }
 
 impl Unita {
@@ -83,7 +87,7 @@ pub struct Tabella {
     pub totale_micro: i64,
 }
 
-pub const RUOLI: [&str; 3] = ["proprietario", "inquilino", "usufruttuario"];
+pub const RUOLI: [&str; 4] = ["proprietario", "inquilino", "usufruttuario", "altro"];
 pub const TIPI_UNITA: [&str; 7] = ["appartamento", "box", "cantina", "negozio", "ufficio", "posto auto", "altro"];
 
 impl Db {
@@ -137,14 +141,14 @@ impl Db {
         }
         if p.id == 0 {
             self.conn.execute(
-                "INSERT INTO persona(tipo,nome,cognome,codice_fiscale,email,telefono,indirizzo,note) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
-                params![p.tipo, p.nome.trim(), p.cognome.trim(), p.codice_fiscale, p.email, p.telefono, p.indirizzo, p.note],
+                "INSERT INTO persona(tipo,nome,cognome,codice_fiscale,email,telefono,indirizzo,note,pec) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                params![p.tipo, p.nome.trim(), p.cognome.trim(), p.codice_fiscale, p.email, p.telefono, p.indirizzo, p.note, p.pec],
             )?;
             Ok(self.conn.last_insert_rowid())
         } else {
             self.conn.execute(
-                "UPDATE persona SET tipo=?2,nome=?3,cognome=?4,codice_fiscale=?5,email=?6,telefono=?7,indirizzo=?8,note=?9 WHERE id=?1",
-                params![p.id, p.tipo, p.nome.trim(), p.cognome.trim(), p.codice_fiscale, p.email, p.telefono, p.indirizzo, p.note],
+                "UPDATE persona SET tipo=?2,nome=?3,cognome=?4,codice_fiscale=?5,email=?6,telefono=?7,indirizzo=?8,note=?9,pec=?10 WHERE id=?1",
+                params![p.id, p.tipo, p.nome.trim(), p.cognome.trim(), p.codice_fiscale, p.email, p.telefono, p.indirizzo, p.note, p.pec],
             )?;
             Ok(p.id)
         }
@@ -152,7 +156,7 @@ impl Db {
 
     pub fn elenco_persone(&self) -> Result<Vec<Persona>> {
         let mut st = self.conn.prepare(
-            "SELECT id,tipo,nome,cognome,codice_fiscale,email,telefono,indirizzo,note FROM persona ORDER BY cognome,nome",
+            "SELECT id,tipo,nome,cognome,codice_fiscale,email,telefono,indirizzo,note,pec FROM persona ORDER BY cognome,nome",
         )?;
         let v = st
             .query_map([], |r| {
@@ -166,6 +170,7 @@ impl Db {
                     telefono: r.get(6)?,
                     indirizzo: r.get(7)?,
                     note: r.get(8)?,
+                    pec: r.get(9)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -187,14 +192,14 @@ impl Db {
     pub fn salva_unita(&self, u: &Unita) -> Result<i64> {
         if u.id == 0 {
             self.conn.execute(
-                "INSERT INTO unita(condominio_id,scala,piano,interno,tipo,dati_catastali,note) VALUES(?1,?2,?3,?4,?5,?6,?7)",
-                params![u.condominio_id, u.scala, u.piano, u.interno, u.tipo, u.dati_catastali, u.note],
+                "INSERT INTO unita(condominio_id,scala,piano,interno,tipo,dati_catastali,note,palazzina,subalterno,pertinenza_di) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+                params![u.condominio_id, u.scala, u.piano, u.interno, u.tipo, u.dati_catastali, u.note, u.palazzina, u.subalterno, u.pertinenza_di],
             )?;
             Ok(self.conn.last_insert_rowid())
         } else {
             self.conn.execute(
-                "UPDATE unita SET scala=?2,piano=?3,interno=?4,tipo=?5,dati_catastali=?6,note=?7 WHERE id=?1",
-                params![u.id, u.scala, u.piano, u.interno, u.tipo, u.dati_catastali, u.note],
+                "UPDATE unita SET scala=?2,piano=?3,interno=?4,tipo=?5,dati_catastali=?6,note=?7,palazzina=?8,subalterno=?9,pertinenza_di=?10 WHERE id=?1",
+                params![u.id, u.scala, u.piano, u.interno, u.tipo, u.dati_catastali, u.note, u.palazzina, u.subalterno, u.pertinenza_di],
             )?;
             Ok(u.id)
         }
@@ -202,7 +207,7 @@ impl Db {
 
     pub fn elenco_unita(&self, cond: i64) -> Result<Vec<Unita>> {
         let mut st = self.conn.prepare(
-            "SELECT id,condominio_id,scala,piano,interno,tipo,dati_catastali,note FROM unita WHERE condominio_id=?1 ORDER BY scala,interno,id",
+            "SELECT id,condominio_id,scala,piano,interno,tipo,dati_catastali,note,palazzina,subalterno,pertinenza_di FROM unita WHERE condominio_id=?1 ORDER BY scala,interno,id",
         )?;
         let v = st
             .query_map([cond], |r| {
@@ -215,6 +220,9 @@ impl Db {
                     tipo: r.get(5)?,
                     dati_catastali: r.get(6)?,
                     note: r.get(7)?,
+                    palazzina: r.get(8)?,
+                    subalterno: r.get(9)?,
+                    pertinenza_di: r.get(10)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -281,7 +289,12 @@ impl Db {
     /// Soggetti che pagano le spese dell'unità e relativa quota pro-quota (ppm).
     /// Se qualcuno ha `paga_spese` (es. inquilino) paga lui; altrimenti i proprietari.
     pub fn pagatori_unita(&self, unita: i64) -> Result<Vec<(i64, i64)>> {
-        let t = self.elenco_titolari(unita)?;
+        let oggi_iso = oggi_iso();
+        let t: Vec<Titolarita> = self
+            .elenco_titolari(unita)?
+            .into_iter()
+            .filter(|x| x.dal.as_deref().map(|d| d <= oggi_iso.as_str()).unwrap_or(true) && x.al.as_deref().map(|a| a >= oggi_iso.as_str()).unwrap_or(true))
+            .collect();
         let mut paganti: Vec<&Titolarita> = t.iter().filter(|x| x.paga_spese).collect();
         if paganti.is_empty() {
             paganti = t.iter().filter(|x| x.ruolo == "proprietario").collect();
@@ -292,7 +305,7 @@ impl Db {
     /// Persone (titolari) di un condominio, senza duplicati.
     pub fn persone_del_condominio(&self, cond: i64) -> Result<Vec<Persona>> {
         let mut st = self.conn.prepare(
-            "SELECT DISTINCT p.id,p.tipo,p.nome,p.cognome,p.codice_fiscale,p.email,p.telefono,p.indirizzo,p.note
+            "SELECT DISTINCT p.id,p.tipo,p.nome,p.cognome,p.codice_fiscale,p.email,p.telefono,p.indirizzo,p.note,p.pec
              FROM persona p JOIN titolarita t ON t.persona_id=p.id JOIN unita u ON u.id=t.unita_id
              WHERE u.condominio_id=?1 ORDER BY p.cognome,p.nome",
         )?;
@@ -308,6 +321,7 @@ impl Db {
                     telefono: r.get(6)?,
                     indirizzo: r.get(7)?,
                     note: r.get(8)?,
+                    pec: r.get(9)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;

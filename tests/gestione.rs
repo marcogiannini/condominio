@@ -288,7 +288,7 @@ fn migrazione_dalla_partita_doppia_conserva_conti_e_movimenti() {
     db.migra().unwrap();
 
     let v: i64 = db.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-    assert_eq!(v, 3);
+    assert_eq!(v, condominio::db::VERSIONE_SCHEMA);
     let tabelle: i64 = db
         .conn
         .query_row("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('conto_contabile','registrazione','riga_reg')", [], |r| r.get(0))
@@ -323,7 +323,7 @@ fn migrazione_di_un_database_vuoto_e_idempotente() {
     db.migra().unwrap();
     db.migra().unwrap();
     let v: i64 = db.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-    assert_eq!(v, 3);
+    assert_eq!(v, condominio::db::VERSIONE_SCHEMA);
 }
 
 // ------------------------------------------------------------ fatture XML

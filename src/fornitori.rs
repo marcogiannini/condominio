@@ -188,6 +188,7 @@ impl Db {
     }
 
     pub fn registra_fattura(&self, n: &NuovaFattura) -> Result<i64> {
+        self.esercizio_modificabile(n.esercizio_id)?;
         if n.numero.trim().is_empty() {
             bail!("Numero fattura obbligatorio");
         }
