@@ -273,7 +273,17 @@ impl Db {
                 t.push_str(&format!("   {}\n", p.descrizione.trim().replace('\n', "\n   ")));
             }
         }
-        t.push_str("\nIl condomino impossibilitato a partecipare può farsi rappresentare da un delegato con delega scritta (art. 67 disp. att. c.c.).\n");
+        let dati = self.dati_assemblea(id)?;
+        if a.tipo == "straordinaria" && !dati.motivo.trim().is_empty() {
+            t.push_str(&format!("\nMotivo della convocazione straordinaria: {}\n", dati.motivo.trim()));
+        }
+        if a.modalita != "presenza" && !dati.link.trim().is_empty() {
+            t.push_str(&format!("\nCollegamento in videoconferenza: {}\n", dati.link.trim()));
+        }
+        if !dati.documentazione.trim().is_empty() {
+            t.push_str(&format!("\nDocumentazione: {}\n", dati.documentazione.trim()));
+        }
+        t.push_str("\nIl condomino impossibilitato a partecipare può farsi rappresentare da un delegato munito di delega scritta (art. 67 disp. att. c.c.); le deleghe non possono essere conferite all'amministratore.\n");
         t.push_str(&format!("\n{}\nL'amministratore\n", if studio.trim().is_empty() { String::new() } else { studio }));
         Ok(t)
     }
@@ -292,7 +302,10 @@ impl Db {
             bail!("Indica la seconda convocazione (è sempre prevista dall'avviso)");
         }
         let prima = parse_data(&a.data_prima).unwrap();
-        if prima < oggi + Duration::days(5) {
+        // data di spedizione dell'avviso, se indicata; altrimenti oggi
+        let spedizione = self.dati_assemblea(id)?.data_avviso;
+        let spedizione = parse_data(&spedizione).unwrap_or(oggi);
+        if prima < spedizione + Duration::days(5) {
             bail!("L'avviso deve essere comunicato almeno 5 giorni prima della prima convocazione (art. 66 disp. att. c.c.)");
         }
         let testo = self.testo_convocazione(id)?;

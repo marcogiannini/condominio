@@ -7,6 +7,8 @@ pub mod banca;
 pub mod bollettini;
 pub mod bacheca;
 pub mod consuntivo;
+pub mod convocazione;
+pub mod verbale;
 pub mod db;
 pub mod demo;
 pub mod esercizi;

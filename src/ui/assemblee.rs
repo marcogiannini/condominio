@@ -1,5 +1,6 @@
 use super::*;
 use crate::assemblee::{Assemblea, Punto, MAGGIORANZE};
+use crate::convocazione::{nome_modo, DatiAssemblea, DatiPunto, MODI_INVIO};
 use crate::preventivo::TIPI_DELIBERA;
 use std::collections::HashMap;
 
@@ -13,6 +14,10 @@ pub struct Stato {
     conv: i64,
     presidente: String,
     segretario: String,
+    ext: Option<(i64, DatiAssemblea)>,
+    pdati: HashMap<i64, DatiPunto>,
+    modo_invio: String,
+    data_invio: String,
 }
 
 impl Default for Stato {
@@ -27,6 +32,10 @@ impl Default for Stato {
             conv: 1,
             presidente: String::new(),
             segretario: String::new(),
+            ext: None,
+            pdati: HashMap::new(),
+            modo_invio: "pec".into(),
+            data_invio: data_it(&oggi_iso()),
         }
     }
 }
@@ -118,9 +127,9 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     match st.tab {
         0 => dati(c, st, ui, &a),
         1 => odg(c, st, ui, &a),
-        2 => convocazione(c, ui, &a),
+        2 => convocazione(c, st, ui, &a),
         3 => presenze(c, st, ui, &a),
-        4 => votazioni(c, ui, &a),
+        4 => votazioni(c, st, ui, &a),
         _ => verbale(c, ui, &a),
     }
 }
@@ -166,7 +175,44 @@ fn modulo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     });
 }
 
-fn dati(_c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
+fn dati_integrativi(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
+    if st.ext.as_ref().map(|e| e.0 != a.id).unwrap_or(true) {
+        let mut d = c.db.dati_assemblea(a.id).unwrap_or_default();
+        d.data_avviso = if d.data_avviso.is_empty() { String::new() } else { data_it(&d.data_avviso) };
+        st.ext = Some((a.id, d));
+    }
+    let bloccato = a.stato == "verbalizzata";
+    egui::CollapsingHeader::new("Dati per convocazione e verbale").id_salt(("ext", a.id)).default_open(a.stato == "bozza").show(ui, |ui| {
+        let Some((_, d)) = st.ext.as_mut() else { return };
+        egui::Grid::new("g_ass_ext").num_columns(2).show(ui, |ui| {
+            ui.label("Convocata da");
+            egui::ComboBox::from_id_salt("ext_da").selected_text(if d.convocata_da == "condomino" { "condòmini (art. 66 c. 2)" } else { "amministratore" }).show_ui(ui, |ui| {
+                ui.selectable_value(&mut d.convocata_da, "amministratore".to_string(), "amministratore");
+                ui.selectable_value(&mut d.convocata_da, "condomino".to_string(), "condòmini (art. 66 c. 2)");
+            });
+            ui.end_row();
+            if a.tipo == "straordinaria" {
+                campo_lungo(ui, "Motivo della convocazione", &mut d.motivo, 2);
+            }
+            campo(ui, "Data di spedizione dell'avviso", &mut d.data_avviso);
+            if a.modalita != "presenza" {
+                campo(ui, "Piattaforma / link di collegamento", &mut d.link);
+            }
+            campo_lungo(ui, "Eventuale prosecuzione (date e ore)", &mut d.prosecuzione, 1);
+            campo_lungo(ui, "Documentazione consultabile (dove e quando)", &mut d.documentazione, 2);
+            campo(ui, "Ora di apertura effettiva", &mut d.ora_apertura);
+            campo(ui, "Ora di chiusura", &mut d.ora_chiusura);
+            campo_lungo(ui, "Annotazione sulla 1ª convocazione deserta", &mut d.prima_deserta, 2);
+            campo_lungo(ui, "Dichiarazioni a verbale (generali)", &mut d.dichiarazioni, 3);
+        });
+        if !bloccato && ui.button("Salva dati integrativi").clicked() {
+            let r = c.db.salva_dati_assemblea(a.id, d);
+            c.esito(r, "Dati salvati");
+        }
+    });
+}
+
+fn dati(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
     egui::Grid::new("g_ass_dati").num_columns(2).show(ui, |ui| {
         ui.label("Modalità");
         ui.label(&a.modalita);
@@ -190,6 +236,8 @@ fn dati(_c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
         st.form = Assemblea { data_prima: data_it(&a.data_prima), data_seconda: a.data_seconda.as_deref().map(data_it), ..a.clone() };
         st.modifica = true;
     }
+    ui.add_space(6.0);
+    dati_integrativi(c, st, ui, a);
 }
 
 fn odg(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
@@ -251,29 +299,99 @@ fn odg(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
     });
 }
 
-fn convocazione(c: &mut Ctx, ui: &mut Ui, a: &Assemblea) {
-    match c.db.testo_convocazione(a.id) {
-        Ok(t) => {
-            ui.add(egui::TextEdit::multiline(&mut t.clone()).desired_rows(18).desired_width(f32::INFINITY));
-            ui.horizontal(|ui| {
-                if ui.button("Stampa avviso").clicked() {
-                    match c.db.html_testo(c.cond, "Convocazione di assemblea", &t) {
-                        Ok(h) => apri_html(c, "convocazione", &h),
-                        Err(e) => c.err(e),
-                    }
-                }
-                if a.stato == "bozza" && ui.button("Convoca e prepara avviso in bacheca").clicked() {
-                    let r = c.db.convoca_assemblea(a.id, oggi());
-                    c.esito(r, "Assemblea convocata: pubblica l'avviso da «Bacheca e Comunicazioni» (con invio e-mail)");
-                }
-            });
-            if a.stato == "bozza" {
-                ui.label(RichText::new("L'avviso va comunicato almeno 5 giorni prima della prima convocazione (art. 66 disp. att. c.c.).").small());
+fn convocazione(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
+    // verifiche di regolarità
+    let rilievi = c.db.verifica_convocazione(a.id).unwrap_or_default();
+    if rilievi.is_empty() {
+        ui.colored_label(VERDE, "✔ Convocazione completa e regolare.");
+    }
+    for r in &rilievi {
+        ui.colored_label(if r.grave { ROSSO } else { ARANCIO }, format!("{} {}", if r.grave { "✖" } else { "▲" }, r.testo));
+    }
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        if ui.button("Stampa avviso (uguale per tutti)").clicked() {
+            match c.db.html_convocazione(a.id) {
+                Ok(h) => apri_html(c, "convocazione", &h),
+                Err(e) => c.err(e),
             }
         }
-        Err(e) => {
-            ui.colored_label(ROSSO, e.to_string());
+        if ui.button("Stampa avvisi individuali con delega").clicked() {
+            match c.db.html_convocazioni_individuali(a.id) {
+                Ok(h) => apri_html(c, "convocazioni_individuali", &h),
+                Err(e) => c.err(e),
+            }
         }
+        if ui.button("Registro degli invii").clicked() {
+            match c.db.html_registro_invii(a.id) {
+                Ok(h) => apri_html(c, "registro_invii", &h),
+                Err(e) => c.err(e),
+            }
+        }
+        if a.stato == "bozza" && ui.button("Convoca e prepara avviso in bacheca").clicked() {
+            let r = c.db.convoca_assemblea(a.id, oggi());
+            c.esito(r, "Assemblea convocata: pubblica l'avviso da «Bacheca e Comunicazioni» (con invio e-mail)");
+        }
+    });
+    if a.stato == "bozza" {
+        let t = crate::db::Db::termine_avviso(a).map(|d| data_it(&d.format("%Y-%m-%d").to_string())).unwrap_or_default();
+        ui.label(RichText::new(format!("L'avviso va comunicato entro il {} (almeno 5 giorni prima della prima convocazione, art. 66 disp. att. c.c.), con raccomandata, PEC, fax o consegna a mano.", t)).small());
+    }
+    // prova degli invii
+    ui.separator();
+    ui.label(RichText::new("Invio dell'avviso agli aventi diritto").strong());
+    let dest = c.db.destinatari_assemblea(a.id).unwrap_or_default();
+    let invii = c.db.invii_assemblea(a.id).unwrap_or_default();
+    let bloccato = a.stato == "verbalizzata";
+    if !bloccato {
+        ui.horizontal(|ui| {
+            ui.label("Mezzo");
+            egui::ComboBox::from_id_salt("modo_invio").selected_text(nome_modo(&st.modo_invio)).show_ui(ui, |ui| {
+                for (k, n) in MODI_INVIO {
+                    ui.selectable_value(&mut st.modo_invio, k.to_string(), n);
+                }
+            });
+            ui.label("Data");
+            ui.add(egui::TextEdit::singleline(&mut st.data_invio).desired_width(90.0));
+            if ui.button("Registra per tutti quelli senza invio").clicked() {
+                let r = c.db.registra_invio_a_tutti(a.id, &st.modo_invio, &st.data_invio);
+                if let Some(n) = c.esito(r, "Invii registrati") {
+                    let _ = n;
+                }
+            }
+        });
+    }
+    egui::Grid::new("g_invii").striped(true).show(ui, |ui| {
+        for x in &dest {
+            ui.label(&x.nome);
+            ui.label(x.unita.join(", "));
+            match invii.get(&x.persona_id) {
+                Some((m, d)) => {
+                    ui.label(format!("{} il {}", nome_modo(m), data_it(d)));
+                    if !bloccato && mini(ui, "Togli") {
+                        let r = c.db.elimina_invio(a.id, x.persona_id);
+                        c.esito(r, "Invio rimosso");
+                    }
+                }
+                None => {
+                    ui.colored_label(ARANCIO, "non registrato");
+                    if !bloccato && mini(ui, "Registra") {
+                        let r = c.db.registra_invio(a.id, x.persona_id, &st.modo_invio, &st.data_invio);
+                        c.esito(r, "Invio registrato");
+                    }
+                }
+            }
+            ui.end_row();
+        }
+    });
+    if dest.is_empty() {
+        ui.label("Nessun proprietario o usufruttuario in anagrafica.");
+    }
+    ui.separator();
+    if let Ok(t) = c.db.testo_convocazione(a.id) {
+        egui::CollapsingHeader::new("Testo dell'avviso per la bacheca").id_salt(("txtconv", a.id)).show(ui, |ui| {
+            ui.add(egui::TextEdit::multiline(&mut t.clone()).desired_rows(12).desired_width(f32::INFINITY));
+        });
     }
 }
 
@@ -356,7 +474,7 @@ fn presenze(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
     }
 }
 
-fn votazioni(c: &mut Ctx, ui: &mut Ui, a: &Assemblea) {
+fn votazioni(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
     if a.stato != "tenuta" && a.stato != "verbalizzata" {
         ui.label("Si vota dopo l'apertura dell'assemblea (scheda «Presenze e quorum»).");
         return;
@@ -382,6 +500,20 @@ fn votazioni(c: &mut Ctx, ui: &mut Ui, a: &Assemblea) {
                 }
                 Err(e) => {
                     ui.colored_label(ROSSO, e.to_string());
+                }
+            }
+            if !st.pdati.contains_key(&p.id) {
+                st.pdati.insert(p.id, c.db.dati_punto(p.id).unwrap_or_default());
+            }
+            if let Some(pd) = st.pdati.get_mut(&p.id) {
+                egui::Grid::new(("g_pd", p.id)).num_columns(2).show(ui, |ui| {
+                    campo_lungo(ui, "Discussione", &mut pd.discussione, 3);
+                    campo_lungo(ui, "Dichiarazioni a verbale", &mut pd.dichiarazioni, 2);
+                    campo_lungo(ui, "Testo della proposta", &mut pd.delibera_testo, 2);
+                });
+                if a.stato == "tenuta" && ui.button("Salva testi del punto").clicked() {
+                    let r = c.db.salva_dati_punto(p.id, pd);
+                    c.esito(r, "Testi salvati");
                 }
             }
             let voti: HashMap<i64, String> = c.db.voti_punto(p.id).unwrap_or_default().into_iter().collect();
@@ -424,7 +556,19 @@ fn verbale(c: &mut Ctx, ui: &mut Ui, a: &Assemblea) {
         Ok(t) => {
             ui.add(egui::TextEdit::multiline(&mut t.clone()).desired_rows(24).desired_width(f32::INFINITY));
             ui.horizontal(|ui| {
-                if ui.button("Stampa verbale").clicked() {
+                if ui.button("Stampa verbale completo").clicked() {
+                    match c.db.html_verbale(a.id) {
+                        Ok(h) => apri_html(c, "verbale", &h),
+                        Err(e) => c.err(e),
+                    }
+                }
+                if ui.button("Registro dei verbali").clicked() {
+                    match c.db.html_registro_verbali(c.cond) {
+                        Ok(h) => apri_html(c, "registro_verbali", &h),
+                        Err(e) => c.err(e),
+                    }
+                }
+                if ui.button("Stampa testo semplice").clicked() {
                     match c.db.html_testo(c.cond, "Verbale di assemblea", &t) {
                         Ok(h) => apri_html(c, "verbale", &h),
                         Err(e) => c.err(e),

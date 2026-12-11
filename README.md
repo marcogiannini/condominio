@@ -27,7 +27,7 @@ consuntivo → conguaglio.
 | Documenti | Archivio con filtri e ricerca full-text |
 | Conformità | Controlli Art. 1130, 1130-bis, 1135 c.c.; prescrizione quinquennale |
 
-Tutte le stampe (rendiconto in tre parti ex art. 1130-bis, preventivo con piano rate, bilanci individuali di tutti i condòmini, estratti conto, scadenzario, morosità, CU, verbali, situazione patrimoniale, solleciti, avvisi e bollettini postali)
+Tutte le stampe (rendiconto in tre parti ex art. 1130-bis, preventivo con piano rate, bilanci individuali di tutti i condòmini, estratti conto, scadenzario, morosità, CU, verbali, situazione patrimoniale, avvisi di convocazione con delega, verbali di assemblea e registro dei verbali, solleciti, avvisi e bollettini postali)
 si aprono nel browser pronte per «Stampa / Salva come PDF».
 
 Alla prima apertura puoi caricare un **condominio di esempio** per esplorare ogni schermata.

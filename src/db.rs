@@ -609,7 +609,38 @@ CREATE INDEX idx_inc_acc_rata ON incasso_accessorio(rata_id);
 ALTER TABLE incasso ADD COLUMN unita_id INTEGER REFERENCES unita(id);
 "#;
 
-pub const VERSIONE_SCHEMA: i64 = 5;
+const SCHEMA_V6: &str = r#"
+-- Dati integrativi dell'assemblea per la convocazione e il verbale.
+CREATE TABLE assemblea_dati(
+  assemblea_id INTEGER PRIMARY KEY REFERENCES assemblea(id) ON DELETE CASCADE,
+  convocata_da TEXT NOT NULL DEFAULT 'amministratore' CHECK(convocata_da IN ('amministratore','condomino')),
+  motivo TEXT NOT NULL DEFAULT '',
+  data_avviso TEXT,
+  link TEXT NOT NULL DEFAULT '',
+  prosecuzione TEXT NOT NULL DEFAULT '',
+  documentazione TEXT NOT NULL DEFAULT '',
+  ora_apertura TEXT NOT NULL DEFAULT '',
+  ora_chiusura TEXT NOT NULL DEFAULT '',
+  dichiarazioni TEXT NOT NULL DEFAULT '',
+  prima_deserta TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE punto_dati(
+  punto_id INTEGER PRIMARY KEY REFERENCES assemblea_punto(id) ON DELETE CASCADE,
+  discussione TEXT NOT NULL DEFAULT '',
+  dichiarazioni TEXT NOT NULL DEFAULT '',
+  delibera_testo TEXT NOT NULL DEFAULT ''
+);
+-- Prova della comunicazione dell'avviso a ciascun avente diritto (art. 66 c. 3 disp. att. c.c.).
+CREATE TABLE assemblea_invio(
+  assemblea_id INTEGER NOT NULL REFERENCES assemblea(id) ON DELETE CASCADE,
+  persona_id INTEGER NOT NULL REFERENCES persona(id),
+  modo TEXT NOT NULL CHECK(modo IN ('pec','raccomandata','mano','fax','email')),
+  data TEXT NOT NULL,
+  PRIMARY KEY(assemblea_id, persona_id)
+);
+"#;
+
+pub const VERSIONE_SCHEMA: i64 = 6;
 
 impl Db {
     pub fn apri(percorso: &Path, archivio_dir: &Path) -> Result<Db> {
@@ -649,7 +680,7 @@ impl Db {
     pub fn migra_a(&self, massima: i64) -> Result<()> {
         self.conn.execute_batch("PRAGMA foreign_keys=ON;")?;
         let v: i64 = self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5)] {
+        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5), (6, SCHEMA_V6)] {
             if v >= versione || versione > massima {
                 continue;
             }

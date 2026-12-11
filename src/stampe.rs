@@ -47,6 +47,12 @@ pre.testo { white-space: pre-wrap; font: inherit; }
 .saldo b { font-size: 18pt; font-variant-numeric: tabular-nums; }
 .box { border: 1px solid var(--bordo); border-radius: 3px; padding: 3mm 4mm; background: #fff; page-break-inside: avoid; }
 .indice { columns: 2; font-size: 9.5pt; margin: 1mm 0 0; padding-left: 5mm; }
+.conv { width: auto; margin: 2mm 0 3mm; }
+.conv td { border: none; padding: 1mm 6mm 1mm 0; font-size: 11pt; }
+ol.odg { margin: 1mm 0 3mm 6mm; padding: 0; }
+ol.odg li { margin-bottom: 1.5mm; }
+.punto { margin-bottom: 4mm; page-break-inside: avoid; }
+.punto h4 { margin: 3mm 0 1mm; color: var(--acc); font-size: 11pt; }
 .pag { page-break-after: always; break-inside: avoid-page; }
 .pag:last-child { page-break-after: auto; }
 .firme { display: flex; gap: 12mm; margin-top: 14mm; page-break-inside: avoid; }

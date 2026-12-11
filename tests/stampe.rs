@@ -128,3 +128,87 @@ fn situazione_patrimoniale_quadra() {
         std::fs::write(format!("{dir}/patrimoniale.html"), h).unwrap();
     }
 }
+
+#[test]
+fn convocazione_e_verbale_assemblea() {
+    use condominio::assemblee::*;
+    use condominio::convocazione::*;
+    let (db, cond, es) = demo();
+    let tab = db.elenco_tabelle(cond).unwrap()[0].id;
+    let base = |tipo: &str, modalita: &str| Assemblea {
+        condominio_id: cond,
+        esercizio_id: Some(es),
+        tipo: tipo.into(),
+        modalita: modalita.into(),
+        luogo: "Sala condominiale, via Roma 10".into(),
+        data_prima: "10/02/2027".into(),
+        ora_prima: "08:00".into(),
+        data_seconda: Some("12/02/2027".into()),
+        ora_seconda: "18:30".into(),
+        tabella_id: Some(tab),
+        ..Default::default()
+    };
+    // ---- straordinaria online: senza link e motivo ci sono rilievi
+    let s = db.salva_assemblea(&base("straordinaria", "online")).unwrap();
+    db.salva_punto(&Punto { assemblea_id: s, titolo: "Rifacimento del tetto".into(), maggioranza: "qualificata".into(), tipo_delibera: "straordinaria".into(), ..Default::default() }).unwrap();
+    let r = db.verifica_convocazione(s).unwrap();
+    assert!(r.iter().any(|x| x.grave && x.testo.contains("collegamento")));
+    assert!(r.iter().any(|x| x.testo.contains("motivo")));
+    db.salva_dati_assemblea(s, &DatiAssemblea { convocata_da: "amministratore".into(), motivo: "Infiltrazioni dal tetto".into(), link: "https://meet.example/xyz".into(), data_avviso: "01/02/2027".into(), ..Default::default() }).unwrap();
+    let h = db.html_convocazione(s).unwrap();
+    assert!(h.contains("assemblea straordinaria") && h.contains("Infiltrazioni dal tetto") && h.contains("meet.example") && h.contains("Seconda convocazione"));
+
+    // ---- ordinaria
+    let id = db.salva_assemblea(&base("ordinaria", "presenza")).unwrap();
+    for (t, m, k) in [("Approvazione del rendiconto 2026", "ordinaria", "rendiconto"), ("Approvazione del preventivo 2027", "ordinaria", "preventivo"), ("Conferma dell'amministratore", "qualificata", "altro")] {
+        db.salva_punto(&Punto { assemblea_id: id, titolo: t.into(), maggioranza: m.into(), tipo_delibera: k.into(), ..Default::default() }).unwrap();
+    }
+    // avviso spedito troppo tardi
+    db.salva_dati_assemblea(id, &DatiAssemblea { convocata_da: "amministratore".into(), data_avviso: "07/02/2027".into(), ..Default::default() }).unwrap();
+    assert!(db.verifica_convocazione(id).unwrap().iter().any(|x| x.grave && x.testo.contains("Preavviso insufficiente")));
+    assert!(db.convoca_assemblea(id, chrono::NaiveDate::from_ymd_opt(2027, 2, 7).unwrap()).is_err());
+    db.salva_dati_assemblea(id, &DatiAssemblea { convocata_da: "amministratore".into(), data_avviso: "01/02/2027".into(), documentazione: "Rendiconto consultabile presso lo studio".into(), ..Default::default() }).unwrap();
+    let dest = db.destinatari_assemblea(id).unwrap();
+    assert!(dest.len() >= 2);
+    assert!(db.verifica_convocazione(id).unwrap().iter().any(|x| x.testo.contains("Invio non registrato")));
+    assert_eq!(db.registra_invio_a_tutti(id, "pec", "01/02/2027").unwrap(), dest.len());
+    assert!(!db.verifica_convocazione(id).unwrap().iter().any(|x| x.grave), "{:?}", db.verifica_convocazione(id).unwrap());
+    // un invio in ritardo viene segnalato
+    db.registra_invio(id, dest[0].persona_id, "email", "08/02/2027").unwrap();
+    assert!(db.verifica_convocazione(id).unwrap().iter().any(|x| x.grave && x.testo.contains("oltre il termine")));
+    db.registra_invio(id, dest[0].persona_id, "mano", "02/02/2027").unwrap();
+    let ind = db.html_convocazioni_individuali(id).unwrap();
+    assert_eq!(ind.matches("MODELLO DI DELEGA").count(), dest.len());
+    assert!(ind.contains("non possono essere conferite all'amministratore"));
+    let reg = db.html_registro_invii(id).unwrap();
+    assert!(reg.contains("Consegna a mano") && reg.contains("PEC") && reg.contains("nei termini"));
+    db.convoca_assemblea(id, chrono::NaiveDate::from_ymd_opt(2027, 2, 1).unwrap()).unwrap();
+
+    // ---- svolgimento in seconda convocazione e verbale
+    assert!(db.html_verbale(id).is_err(), "il verbale esiste solo dopo lo svolgimento");
+    let unita = db.elenco_unita(cond).unwrap();
+    for u in unita.iter().take(3) {
+        db.imposta_presenza(id, u.id, if u.id == unita[1].id { "Delegato Test" } else { "" }).unwrap();
+    }
+    db.apri_assemblea(id, 2, "Presidente Prova", "Segretario Prova").unwrap();
+    let punti = db.elenco_punti(id).unwrap();
+    db.salva_dati_punto(punti[0].id, &DatiPunto { discussione: "Il presidente illustra il rendiconto.".into(), dichiarazioni: "Il condomino chiede un chiarimento sulle spese di pulizia.".into(), delibera_testo: "L'assemblea approva il rendiconto 2026.".into() }).unwrap();
+    db.voto_a_tutti_i_presenti(punti[0].id, "favorevole").unwrap();
+    db.salva_dati_assemblea(id, &DatiAssemblea { ora_chiusura: "19:45".into(), dichiarazioni: "Nessuna altra dichiarazione.".into(), data_avviso: "01/02/2027".into(), convocata_da: "amministratore".into(), prima_deserta: "Nessun condomino presente.".into(), ..Default::default() }).unwrap();
+    let v = db.html_verbale(id).unwrap();
+    for atteso in ["Verbale di prima convocazione deserta", "Verbale di assemblea ordinaria", "Delegato Test", "per delega", "Il presidente illustra", "L&#39;assemblea approva il rendiconto", "DELIBERA APPROVATA", "senza che si sia proceduto a votazione", "19:45", "Presidente Prova", "regolarmente costituita", "art. 66 c. 6"] {
+        let alt = atteso.replace("&#39;", "'");
+        assert!(v.contains(atteso) || v.contains(&alt), "manca «{atteso}»");
+    }
+    db.verbalizza_assemblea(id).unwrap();
+    assert!(db.salva_dati_assemblea(id, &DatiAssemblea::default()).is_err());
+    let rv = db.html_registro_verbali(cond).unwrap();
+    assert!(rv.contains("Registro dei verbali") && rv.contains("Presidente Prova"));
+    if let Ok(dir) = std::env::var("STAMPE_OUT") {
+        std::fs::write(format!("{dir}/conv_generica.html"), db.html_convocazione(s).unwrap()).unwrap();
+        std::fs::write(format!("{dir}/conv_individuali.html"), ind).unwrap();
+        std::fs::write(format!("{dir}/conv_registro.html"), reg).unwrap();
+        std::fs::write(format!("{dir}/verbale.html"), v).unwrap();
+        std::fs::write(format!("{dir}/registro_verbali.html"), rv).unwrap();
+    }
+}
