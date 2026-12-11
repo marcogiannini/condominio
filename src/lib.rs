@@ -25,6 +25,7 @@ pub mod preventivo;
 pub mod riparti;
 pub mod scadenzario;
 pub mod segnalazioni;
+pub mod patrimoniale;
 pub mod rendiconto;
 pub mod stampe;
 pub mod versamenti;

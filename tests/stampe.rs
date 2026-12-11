@@ -114,3 +114,17 @@ fn bollettini_postali_avviso_modulo_e_prova() {
         std::fs::write(format!("{dir}/bollettino_avviso.html"), db.html_bollettini(&o).unwrap()).unwrap();
     }
 }
+
+#[test]
+fn situazione_patrimoniale_quadra() {
+    let (db, cond, es) = demo();
+    let p = db.patrimonio(cond, es, &condominio::util::oggi_iso()).unwrap();
+    assert_eq!(p.attivita(), p.debiti() + p.totale_fondi() + p.avanzo());
+    let h = db.html_situazione_patrimoniale(es).unwrap();
+    assert!(h.contains("TOTALE ATTIVITÀ") && h.contains("TOTALE A PAREGGIO") && h.contains("Crediti verso i condòmini"));
+    let r = db.html_rendiconto(es).unwrap();
+    assert!(r.contains("TOTALE A PAREGGIO"));
+    if let Ok(dir) = std::env::var("STAMPE_OUT") {
+        std::fs::write(format!("{dir}/patrimoniale.html"), h).unwrap();
+    }
+}

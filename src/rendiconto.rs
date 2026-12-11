@@ -177,7 +177,7 @@ impl Db {
         );
 
         b.push_str(&self.sezione_registro(cond, &dal, &al)?);
-        b.push_str(&self.sezione_riepilogo(cond, &sit)?);
+        b.push_str(&self.sezione_riepilogo(cond, esercizio)?);
         b.push_str(&self.sezione_nota(cond, esercizio, &righe, tot_prev, tot_cons, (entrate, uscite), &sit)?);
         b.push_str(&sezione_conto_economico(&righe, tot_prev, tot_cons, self.fatture_non_imputate(esercizio)?));
         b.push_str(&self.sezione_per_tabella(&righe)?);
@@ -236,35 +236,8 @@ impl Db {
         Ok(b)
     }
 
-    fn sezione_riepilogo(&self, cond: i64, sit: &crate::movimenti::Situazione) -> Result<String> {
-        let mut b = String::from("<h2><span class=\"num\">2</span>Riepilogo finanziario e situazione patrimoniale</h2>");
-        b.push_str("<p class=\"muto\">Attività e passività del condominio, anche relative a gestioni precedenti (criterio di competenza).</p>");
-        b.push_str("<table><thead><tr><th>Attività</th><th class=\"n\">Importo</th></tr></thead><tbody>");
-        for (id, nome, _) in self.elenco_conti_correnti(cond)? {
-            b.push_str(&format!("<tr><td>Disponibilità sul conto «{}»</td><td class=\"n\">{}</td></tr>", esc(&nome), m(self.saldo_conto_corrente(id)?)));
-        }
-        b.push_str(&format!("<tr><td>Crediti verso i condòmini per rate non ancora versate</td><td class=\"n\">{}</td></tr>", m(sit.crediti_condomini)));
-        let attivo = sit.liquidita + sit.crediti_condomini;
-        b.push_str(&format!("<tr class=\"tot\"><td>Totale attività</td><td class=\"n\">{}</td></tr></tbody></table>", m(attivo)));
-        b.push_str("<table><thead><tr><th>Passività</th><th class=\"n\">Importo</th></tr></thead><tbody>");
-        b.push_str(&format!("<tr><td>Debiti verso fornitori (fatture da pagare)</td><td class=\"n\">{}</td></tr>", m(sit.debiti_fornitori)));
-        b.push_str(&format!("<tr><td>Ritenute d'acconto da versare all'Erario</td><td class=\"n\">{}</td></tr>", m(sit.ritenute_da_versare)));
-        b.push_str(&format!("<tr><td>Crediti dei condòmini (versamenti in eccedenza)</td><td class=\"n\">{}</td></tr>", m(sit.salvadanaio)));
-        let passivo = sit.debiti_fornitori + sit.ritenute_da_versare + sit.salvadanaio;
-        b.push_str(&format!("<tr class=\"tot\"><td>Totale passività</td><td class=\"n\">{}</td></tr></tbody></table>", m(passivo)));
-        b.push_str(&format!(
-            "<p><b>Differenza fra attività e passività: {}</b></p>",
-            if attivo - passivo >= 0 { format!("<span class=\"pos\">{}</span>", m(attivo - passivo)) } else { n(attivo - passivo) }
-        ));
-        let fondi = self.elenco_fondi(cond)?;
-        if !fondi.is_empty() {
-            b.push_str("<h3>Fondi e riserve disponibili</h3><table><thead><tr><th>Fondo</th><th class=\"n\">Disponibilità</th></tr></thead><tbody>");
-            for (f, d) in fondi {
-                b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td></tr>", esc(&f.nome), m(d)));
-            }
-            b.push_str("</tbody></table>");
-        }
-        Ok(b)
+    fn sezione_riepilogo(&self, cond: i64, esercizio: i64) -> Result<String> {
+        self.corpo_patrimoniale(cond, esercizio, Some(2))
     }
 
     #[allow(clippy::too_many_arguments)]

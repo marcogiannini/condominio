@@ -52,6 +52,12 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 Err(e) => c.err(e),
             }
         }
+        if ui.button("Situazione patrimoniale").clicked() {
+            match c.db.html_situazione_patrimoniale(es) {
+                Ok(h) => apri_html(c, "situazione_patrimoniale", &h),
+                Err(e) => c.err(e),
+            }
+        }
         if ui.button("Stampa preventivo").clicked() {
             match c.db.html_preventivo(es) {
                 Ok(h) => apri_html(c, "preventivo", &h),
