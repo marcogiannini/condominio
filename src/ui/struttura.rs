@@ -119,6 +119,7 @@ pub enum Cmd {
     Backup,
     Seleziona,
     Guida,
+    CercaAggiornamenti,
     Calcolatrice,
     Esci,
 }
@@ -194,5 +195,5 @@ pub static MENU: &[(&str, &[VoceMenu])] = &[
             m("Calcolatrice", Cmd::Calcolatrice, ""),
         ],
     ),
-    ("?", &[m("Guida rapida e scorciatoie", Cmd::Guida, "F1")]),
+    ("?", &[m("Guida rapida e scorciatoie", Cmd::Guida, "F1"), m("Cerca aggiornamenti…", Cmd::CercaAggiornamenti, "")]),
 ];

@@ -6,6 +6,7 @@ use crate::Db;
 use eframe::egui::{self, Color32, RichText, Ui};
 
 mod agenda;
+mod aggiornamento;
 mod assemblee;
 mod bacheca;
 mod banca;
@@ -350,6 +351,7 @@ pub struct App {
     st: Stati,
     nuovo_cond: Option<Condominio>,
     scuro: bool,
+    agg: aggiornamento::Agg,
 }
 
 impl App {
@@ -359,6 +361,7 @@ impl App {
         let condomini = db.elenco_condomini().unwrap_or_default();
         let cond = condomini.first().map(|c| c.id);
         let mut app = App {
+            agg: aggiornamento::Agg::nuovo(),
             db,
             condomini,
             cond,
@@ -570,6 +573,13 @@ impl App {
             Cmd::Demo => self.crea_demo(),
             Cmd::Seleziona => self.vai(Sezione::Scelta, None),
             Cmd::Guida => self.guida = true,
+            Cmd::CercaAggiornamenti => {
+                if self.agg.novita.is_some() {
+                    self.agg.finestra = true;
+                } else {
+                    self.agg.cerca(true);
+                }
+            }
             Cmd::Esci => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Cmd::Calcolatrice => self.calc = Some((String::new(), String::new())),
             Cmd::StampaRendiconto => match self.esercizio {
@@ -745,6 +755,7 @@ impl App {
                     ui.label(RichText::new("›").size(20.0).color(p.arancio));
                     ui.label(RichText::new(vista).strong().size(19.0).color(p.su_barra));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let agg = &mut self.agg;
                         let (r, risp) = ui.allocate_exact_size(egui::vec2(42.0, 24.0), egui::Sense::click());
                         let on = self.scuro;
                         ui.painter().rect_filled(r, 99.0, if on { p.arancio } else { Color32::from_rgb(0x15, 0x45, 0x85) });
@@ -754,6 +765,8 @@ impl App {
                             cambia = true;
                         }
                         ui.label(RichText::new("Tema scuro").color(Color32::from_rgb(0xBF, 0xD6, 0xF2)));
+                        ui.add_space(16.0);
+                        agg.pulsante(ui);
                     });
                 });
             });
@@ -988,7 +1001,12 @@ impl eframe::App for App {
         if let Some(cmd) = self.barra_menu(ctx) {
             self.esegui_cmd(ctx, cmd);
         }
+        self.agg.passo(ctx);
+        if let Some(m) = self.agg.messaggio.take() {
+            self.notifica(Livello::Ok, &m);
+        }
         self.intestazione(ctx);
+        self.agg.finestra(ctx);
         self.aggiorna_titolo(ctx);
         self.barra_messaggi(ctx);
 
