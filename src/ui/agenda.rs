@@ -97,7 +97,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 campo_pieno(ui, "Note", note);
             });
             ui.horizontal(|ui| {
-                if ui.button("Aggiungi").clicked() {
+                if elenco::primario(ui, "Aggiungi") {
                     let r = c.db.aggiungi_agenda(c.cond, data, titolo_m, note);
                     if c.esito(r, "Promemoria aggiunto").is_some() {
                         chiudi = true;

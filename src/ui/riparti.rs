@@ -61,7 +61,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
     ui.horizontal(|ui| {
         scegli(ui, "rip_nuova_tab", &mut st.nuova_tabella, &tabelle, "");
-        if ui.button("Aggiungi tabella").clicked() {
+        if elenco::primario(ui, "Aggiungi tabella") {
             if let Some(t) = st.nuova_tabella {
                 if !st.quote.iter().any(|q| q.0 == t) {
                     st.quote.push((t, String::new()));
@@ -69,7 +69,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             }
         }
     });
-    if ui.button("Salva suddivisione").clicked() {
+    if elenco::primario(ui, "Salva suddivisione") {
         let mut v: Vec<(i64, i64)> = vec![];
         let mut ok = true;
         for (t, p) in &st.quote {
@@ -104,7 +104,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.label("riduzione %");
         ui.add(egui::TextEdit::singleline(&mut st.r_perc).desired_width(60.0));
         ui.add(egui::TextEdit::singleline(&mut st.r_motivo).hint_text("motivo").desired_width(200.0));
-        if ui.button("Applica").clicked() {
+        if elenco::primario(ui, "Applica") {
             match (st.r_unita, parse_percentuale_ppm(&st.r_perc)) {
                 (Some(u), Some(p)) => {
                     let r = c.db.imposta_riduzione(voce, u, p, &st.r_motivo);

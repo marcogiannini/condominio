@@ -201,7 +201,7 @@ fn tassi(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         campo(ui, "Anno", &mut st.anno_tasso);
         campo(ui, "Tasso annuo (%)", &mut st.tasso);
     });
-    if ui.button("Salva tasso").clicked() {
+    if elenco::primario(ui, "Salva tasso") {
         match (st.anno_tasso.trim().parse::<i32>(), parse_percentuale_ppm(&st.tasso)) {
             (Ok(a), Some(p)) => {
                 let r = c.db.imposta_tasso_legale(a, p);

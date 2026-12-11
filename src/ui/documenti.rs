@@ -156,7 +156,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 campo_lungo(ui, "Descrizione", descr, 3);
             });
             ui.horizontal(|ui| {
-                salva = ui.button("Salva").clicked();
+                salva = elenco::primario(ui, "Salva");
                 chiudi = ui.button("Annulla").clicked();
             });
         });

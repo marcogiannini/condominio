@@ -455,7 +455,7 @@ impl App {
                     campo(ui, "Codice fiscale", &mut c.codice_fiscale);
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("Crea").clicked() {
+                    if elenco::primario(ui, "Crea") {
                         crea = Some(c.clone());
                     }
                     if ui.button("Annulla").clicked() {
@@ -994,7 +994,8 @@ impl eframe::App for App {
 
         let mut prossima: Option<(Sezione, Option<usize>)> = None;
         let mut azione_app: Option<AzioneApp> = None;
-        egui::CentralPanel::default().frame(egui::Frame::none().fill(pal().pannello)).show(ctx, |ui| {
+        let fondo_centro = if a_pannelli(self.sezione, self.tab) { pal().pannello } else { pal().sfondo };
+        egui::CentralPanel::default().frame(egui::Frame::none().fill(fondo_centro)).show(ctx, |ui| {
             let Some(cond) = self.cond else {
                 self.benvenuto(ui);
                 return;
@@ -1047,8 +1048,15 @@ impl eframe::App for App {
             if panelli {
                 disegna(&mut c, ui);
             } else {
-                egui::Frame::none().inner_margin(egui::Margin::same(10.0)).show(ui, |ui| {
-                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| disegna(&mut c, ui));
+                egui::Frame::none().inner_margin(egui::Margin::symmetric(10.0, 4.0)).show(ui, |ui| {
+                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        elenco::riquadro(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.set_min_height((ui.available_height() - 6.0).max(120.0));
+                            disegna(&mut c, ui)
+                        });
+                    });
                 });
             }
             if let Some(s) = self.naviga.take() {

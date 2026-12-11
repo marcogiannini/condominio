@@ -48,7 +48,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         if st.tipo == "straordinario" {
             ui.label("Art. 1135 c.c.: i lavori straordinari richiedono la delibera dell'assemblea che li approva e la costituzione di un fondo speciale.");
         }
-        if ui.button("Crea piano (bozza)").clicked() {
+        if elenco::primario(ui, "Crea piano (bozza)") {
             match (st.n_rate.trim().parse::<i64>(), st.cadenza.trim().parse::<i64>()) {
                 (Ok(n), Ok(cad)) => {
                     let p = Piano { esercizio_id: es, nome: st.nome.clone(), tipo: st.tipo.clone(), delibera_id: st.delibera, n_rate: n, prima_scadenza: st.prima.clone(), cadenza_mesi: cad, ..Default::default() };
@@ -130,7 +130,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 }
             }
             ui.add(egui::TextEdit::singleline(&mut st.voce_importo).desired_width(100.0).hint_text("importo"));
-            if ui.button("Aggiungi / aggiorna").clicked() {
+            if elenco::primario(ui, "Aggiungi / aggiorna") {
                 match (st.voce, parse_eur(&st.voce_importo)) {
                     (Some(v), Some(i)) => {
                         let r = c.db.imposta_voce_piano(p.id, v, i);
@@ -155,7 +155,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             if ui.button("Mostra anteprima del riparto").clicked() {
                 st.anteprima = true;
             }
-            if ui.button(RichText::new("Attiva piano ed emetti le rate").strong()).clicked() {
+            if elenco::primario(ui, "Attiva piano ed emetti le rate") {
                 let r = c.db.attiva_piano(p.id);
                 if let Ok(n) = r.as_ref() {
                     let n = *n;

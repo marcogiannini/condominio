@@ -239,7 +239,7 @@ fn fatture(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
                 }
             }
         }
-        if ui.button("Registra fattura").clicked() {
+        if elenco::primario(ui, "Registra fattura") {
             let (Some(fid), Some(data), Some(imp), Some(iva)) = (st.f_fornitore, data_iso(&st.f_data), parse_eur(&st.f_imponibile), parse_eur(&st.f_iva)) else {
                 c.errore("Controlla fornitore, data (GG/MM/AAAA) e importi");
                 return;

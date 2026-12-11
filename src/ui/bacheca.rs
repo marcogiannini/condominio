@@ -40,7 +40,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             campo_lungo(ui, "Testo", &mut st.form.testo, 6);
         });
         ui.horizontal(|ui| {
-            if ui.button("Salva bozza").clicked() {
+            if elenco::primario(ui, "Salva bozza") {
                 let evento = if st.data_evento.trim().is_empty() {
                     Some(None)
                 } else {
@@ -112,7 +112,7 @@ fn email(c: &mut Ctx, ui: &mut Ui) {
     let coda = c.db.email_in_coda().unwrap_or(0);
     ui.horizontal(|ui| {
         ui.label(format!("E-mail in coda: {}", coda));
-        if ui.button("Invia la coda").clicked() {
+        if elenco::primario(ui, "Invia la coda") {
             match c.db.invia_coda_email() {
                 Ok((ok, ko)) => {
                     if ko == 0 {

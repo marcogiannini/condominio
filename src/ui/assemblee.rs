@@ -160,7 +160,7 @@ fn modulo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.end_row();
     });
     ui.horizontal(|ui| {
-        if ui.button("Salva").clicked() {
+        if elenco::primario(ui, "Salva") {
             st.form.condominio_id = c.cond;
             let r = c.db.salva_assemblea(&st.form);
             if let Some(id) = c.esito(r, "Assemblea salvata") {
@@ -205,7 +205,7 @@ fn dati_integrativi(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
             campo_lungo(ui, "Annotazione sulla 1ª convocazione deserta", &mut d.prima_deserta, 2);
             campo_lungo(ui, "Dichiarazioni a verbale (generali)", &mut d.dichiarazioni, 3);
         });
-        if !bloccato && ui.button("Salva dati integrativi").clicked() {
+        if !bloccato && elenco::primario(ui, "Salva dati integrativi") {
             let r = c.db.salva_dati_assemblea(a.id, d);
             c.esito(r, "Dati salvati");
         }
@@ -328,7 +328,7 @@ fn convocazione(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
                 Err(e) => c.err(e),
             }
         }
-        if a.stato == "bozza" && ui.button("Convoca e prepara avviso in bacheca").clicked() {
+        if a.stato == "bozza" && elenco::primario(ui, "Convoca e prepara avviso in bacheca") {
             let r = c.db.convoca_assemblea(a.id, oggi());
             c.esito(r, "Assemblea convocata: pubblica l'avviso da «Bacheca e Comunicazioni» (con invio e-mail)");
         }
@@ -353,7 +353,7 @@ fn convocazione(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
             });
             ui.label("Data");
             ui.add(egui::TextEdit::singleline(&mut st.data_invio).desired_width(90.0));
-            if ui.button("Registra per tutti quelli senza invio").clicked() {
+            if elenco::primario(ui, "Registra per tutti quelli senza invio") {
                 let r = c.db.registra_invio_a_tutti(a.id, &st.modo_invio, &st.data_invio);
                 if let Some(n) = c.esito(r, "Invii registrati") {
                     let _ = n;
@@ -511,7 +511,7 @@ fn votazioni(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
                     campo_lungo(ui, "Dichiarazioni a verbale", &mut pd.dichiarazioni, 2);
                     campo_lungo(ui, "Testo della proposta", &mut pd.delibera_testo, 2);
                 });
-                if a.stato == "tenuta" && ui.button("Salva testi del punto").clicked() {
+                if a.stato == "tenuta" && elenco::primario(ui, "Salva testi del punto") {
                     let r = c.db.salva_dati_punto(p.id, pd);
                     c.esito(r, "Testi salvati");
                 }

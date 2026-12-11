@@ -82,7 +82,7 @@ fn conti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         campo(ui, "Nome conto *", &mut st.cc_nome);
         campo(ui, "IBAN", &mut st.cc_iban);
     });
-    if ui.button("Aggiungi conto corrente").clicked() {
+    if elenco::primario(ui, "Aggiungi conto corrente") {
         let r = c.db.crea_conto_corrente(c.cond, &st.cc_nome, &st.cc_iban);
         if c.esito(r, "Conto corrente creato").is_some() {
             st.cc_nome.clear();
@@ -229,7 +229,7 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 ui.end_row();
             });
             ui.label(RichText::new("Con una voce di spesa il movimento entra nel consuntivo (uscita = costo, entrata = recupero).").small());
-            if ui.button("Registra movimento").clicked() {
+            if elenco::primario(ui, "Registra movimento") {
                 match (st.m_conto, parse_eur(&st.m_importo), data_iso(&st.m_data)) {
                     (Some(cc), Some(imp), Some(d)) if imp > 0 => {
                         let r = c.db.registra_movimento_manuale(c.cond, cc, &d, &st.m_descr, if st.m_entrata { imp } else { -imp }, st.m_voce);

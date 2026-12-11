@@ -85,7 +85,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             ui.label("Data dell'atto (GG/MM/AAAA)");
             ui.text_edit_singleline(data);
             ui.horizontal(|ui| {
-                salva = ui.button("Registra").clicked();
+                salva = elenco::primario(ui, "Registra");
                 chiudi = ui.button("Annulla").clicked();
             });
         });

@@ -78,7 +78,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.horizontal(|ui| {
             scegli(ui, "pr_ticket", &mut st.ticket, &tickets, "");
             scegli(ui, "pr_tk_forn", &mut st.ticket_fornitore, &fornitori, "(fornitore da assegnare)");
-            if ui.button("Crea intervento").clicked() {
+            if elenco::primario(ui, "Crea intervento") {
                 match st.ticket {
                     Some(t) => {
                         let r = c.db.intervento_da_ticket(t, st.ticket_fornitore);
@@ -142,7 +142,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 }
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut st.evento).hint_text("Annota un evento (es. sopralluogo, denuncia, udienza)…").desired_width(380.0));
-                    if ui.button("Aggiungi").clicked() && !st.evento.trim().is_empty() {
+                    if elenco::primario(ui, "Aggiungi") && !st.evento.trim().is_empty() {
                         let r = c.db.aggiungi_evento_pratica(p.id, &st.evento);
                         if c.esito(r, "Evento registrato").is_some() {
                             st.evento.clear();

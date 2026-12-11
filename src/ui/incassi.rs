@@ -495,7 +495,7 @@ fn multipla(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)],
         ui.label(RichText::new(format!("Totale: {}", format_eur(totale))).strong());
     });
     ui.add_space(6.0);
-    if ui.button(RichText::new("Registra tutti i versamenti").strong()).clicked() {
+    if elenco::primario(ui, "Registra tutti i versamenti") {
         let Some(data) = data_iso(&st.data) else {
             c.errore("Data non valida (GG/MM/AAAA)");
             return;

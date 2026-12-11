@@ -180,7 +180,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 ui.end_row();
             });
             ui.add_space(4.0);
-            if ui.button("Salva voce").clicked() {
+            if elenco::primario(ui, "Salva voce") {
                 let imp = if st.importo_txt.trim().is_empty() { Some(0) } else { parse_eur(&st.importo_txt) };
                 match imp {
                     Some(i) => {

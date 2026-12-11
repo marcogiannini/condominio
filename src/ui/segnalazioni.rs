@@ -135,7 +135,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut st.autore).desired_width(120.0));
                     ui.add(egui::TextEdit::singleline(&mut st.commento).hint_text("Aggiungi un commento…").desired_width(320.0));
-                    if ui.button("Invia").clicked() && !st.commento.trim().is_empty() {
+                    if elenco::primario(ui, "Invia") && !st.commento.trim().is_empty() {
                         let r = c.db.aggiungi_commento_ticket(t.id, &st.autore, &st.commento);
                         if c.esito(r, "Commento aggiunto").is_some() {
                             st.commento.clear();

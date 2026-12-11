@@ -207,7 +207,7 @@ fn conguaglio(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, es: i64) {
         campo(ui, "Prima scadenza", &mut st.prima);
         campo(ui, "Cadenza (mesi)", &mut st.cadenza);
     });
-    if ui.button("Emetti conguaglio").clicked() {
+    if elenco::primario(ui, "Emetti conguaglio") {
         let (Some(d), Ok(n), Some(p), Ok(cad)) = (st.delibera, st.n_rate.trim().parse::<i64>(), data_iso(&st.prima), st.cadenza.trim().parse::<i64>()) else {
             c.errore("Controlla delibera, numero rate, data e cadenza");
             return;

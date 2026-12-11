@@ -162,7 +162,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, lista: &[Unita]) {
                 ui.end_row();
                 campo_pieno(ui, "Dati catastali", &mut st.form.dati_catastali);
             });
-            if ui.button("Salva unità").clicked() {
+            if elenco::primario(ui, "Salva unità") {
                 st.form.condominio_id = c.cond;
                 let r = c.db.salva_unita(&st.form);
                 if let Some(id) = c.esito(r, "Unità salvata") {
@@ -209,7 +209,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, lista: &[Unita]) {
                     ui.checkbox(&mut st.tit_paga, "Paga lui le spese (es. inquilino)");
                     ui.end_row();
                 });
-                if ui.button("Aggiungi").clicked() {
+                if elenco::primario(ui, "Aggiungi") {
                     match (st.tit_persona, parse_percentuale_ppm(&st.tit_quota)) {
                         (Some(p), Some(q)) => {
                             let r = c.db.aggiungi_titolarita(u.id, p, &st.tit_ruolo, q, st.tit_paga);
@@ -251,7 +251,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, lista: &[Unita]) {
         _ => {
             ui.label("Note");
             ui.add(egui::TextEdit::multiline(&mut st.form.note).desired_rows(12).desired_width(f32::INFINITY));
-            if st.form.id != 0 && ui.button("Salva note").clicked() {
+            if st.form.id != 0 && elenco::primario(ui, "Salva note") {
                 st.form.condominio_id = c.cond;
                 let r = c.db.salva_unita(&st.form);
                 c.esito(r, "Note salvate");

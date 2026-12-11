@@ -126,7 +126,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             ui.add_space(4.0);
             let col_somma = if somma_inserita == t.totale_micro { VERDE } else { ARANCIO };
             ui.colored_label(col_somma, format!("Somma inserita: {} su {}", format_millesimi(somma_inserita), format_millesimi(t.totale_micro)));
-            if ui.button("Salva coefficienti").clicked() {
+            if elenco::primario(ui, "Salva coefficienti") {
                 let mut errore = None;
                 for u in &unita {
                     let txt = st.valori.get(&u.id).cloned().unwrap_or_default();
@@ -157,7 +157,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 campo_pieno(ui, "Descrizione", &mut st.form.descrizione);
                 campo_pieno(ui, "Totale atteso", &mut st.totale_txt);
             });
-            if ui.button("Salva tabella").clicked() {
+            if elenco::primario(ui, "Salva tabella") {
                 match parse_millesimi(&st.totale_txt) {
                     Some(t) => {
                         st.form.condominio_id = c.cond;

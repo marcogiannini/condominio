@@ -101,7 +101,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 campo_pieno(ui, "E-mail", &mut st.form.email);
             });
             ui.add_space(4.0);
-            if ui.button("Salva persona").clicked() {
+            if elenco::primario(ui, "Salva persona") {
                 let r = c.db.salva_persona(&st.form);
                 if let Some(id) = c.esito(r, "Persona salvata") {
                     st.sel = Some(id);
@@ -112,7 +112,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         1 => {
             ui.label("Note");
             ui.add(egui::TextEdit::multiline(&mut st.form.note).desired_rows(14).desired_width(f32::INFINITY));
-            if ui.button("Salva note").clicked() {
+            if elenco::primario(ui, "Salva note") {
                 let r = c.db.salva_persona(&st.form);
                 c.esito(r, "Note salvate");
             }

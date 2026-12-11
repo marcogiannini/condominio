@@ -18,7 +18,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.label("Nome mostrato nell'Agenda");
         ui.add(egui::TextEdit::singleline(studio).desired_width(320.0));
-        if ui.button("Salva").clicked() {
+        if elenco::primario(ui, "Salva") {
             let r = c.db.imposta("studio", studio.trim());
             c.esito(r, "Nome dello studio salvato");
         }
@@ -31,7 +31,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
     ui.label(format!("Archivio documenti: {}", c.db.archivio_dir.display()));
     ui.horizontal(|ui| {
-        if ui.button("Crea backup del database…").clicked() {
+        if elenco::primario(ui, "Crea backup del database…") {
             let nome = format!("condominio_backup_{}.db", oggi_iso());
             if let Some(dest) = rfd::FileDialog::new().set_file_name(&nome).save_file() {
                 let r = c.db.backup(&dest);
@@ -61,7 +61,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             ui.checkbox(&mut cfg.starttls, "STARTTLS (porta 587); disattiva per TLS diretto (porta 465)");
             ui.end_row();
         });
-        if ui.button("Salva impostazioni e-mail").clicked() {
+        if elenco::primario(ui, "Salva impostazioni e-mail") {
             match st.porta.trim().parse::<u16>() {
                 Ok(p) => {
                     cfg.porta = p;

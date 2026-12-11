@@ -49,7 +49,7 @@ fn delibere(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             campo(ui, "Maggioranza (es. Art. 1136 c.2)", &mut st.delibera.maggioranza);
         });
         ui.horizontal(|ui| {
-            if ui.button("Salva delibera").clicked() {
+            if elenco::primario(ui, "Salva delibera") {
                 st.delibera.condominio_id = c.cond;
                 st.delibera.esercizio_id = c.esercizio;
                 st.delibera.data = st.delibera_data.clone();
@@ -93,7 +93,7 @@ fn esercizi(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             campo(ui, "Dal * (GG/MM/AAAA)", &mut st.esercizio.dal);
             campo(ui, "Al * (GG/MM/AAAA)", &mut st.esercizio.al);
         });
-        if ui.button("Crea esercizio").clicked() {
+        if elenco::primario(ui, "Crea esercizio") {
             st.esercizio.condominio_id = c.cond;
             let r = c.db.salva_esercizio(&st.esercizio);
             if c.esito(r, "Esercizio creato").is_some() {
