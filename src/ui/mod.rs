@@ -638,7 +638,11 @@ impl App {
                     let (r, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
                     ui.painter().rect_filled(r, 8.0, p.accento);
                     ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "CC", egui::FontId::proportional(15.0), p.su_accento);
-                    ui.label(RichText::new("CasaComune").strong().size(18.0));
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.label(RichText::new("CasaComune").strong().size(18.0));
+                        ui.label(RichText::new(format!("versione {}", VERSIONE)).size(10.5).weak());
+                    });
                 });
                 ui.add_space(12.0);
                 // condominio attivo
@@ -750,7 +754,7 @@ impl App {
 
     /// Titolo della finestra: «CasaComune > Condominio > Esercizio (dal – al)».
     fn aggiorna_titolo(&mut self, ctx: &egui::Context) {
-        let mut t = String::from("CasaComune");
+        let mut t = format!("CasaComune {}", VERSIONE);
         if let Some(c) = self.condomini.iter().find(|c| Some(c.id) == self.cond) {
             t.push_str(&format!(" > {}", c.nome));
             let es = self.cond.and_then(|c| self.db.elenco_esercizi(c).ok()).and_then(|v| v.into_iter().find(|e| Some(e.id) == self.esercizio));
@@ -1162,3 +1166,9 @@ mod prova {
         }
     }
 }
+
+/// Numero di versione: impostato dalla compilazione automatica (`CASACOMUNE_VERSIONE`), altrimenti quello di Cargo.
+pub const VERSIONE: &str = match option_env!("CASACOMUNE_VERSIONE") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};

@@ -9,6 +9,9 @@ on:
 permissions:
   contents: write
 
+env:
+  CASACOMUNE_VERSIONE: 1.0.${{ github.run_number }}
+
 jobs:
   test:
     runs-on: ubuntu-22.04
@@ -34,7 +37,7 @@ jobs:
           "Modalita portatile: i dati sono salvati nella cartella 'dati' accanto a questo programma." | Out-File dist/CasaComune_Portatile/portable.txt -Encoding utf8
           Compress-Archive -Path dist/CasaComune_Portatile -DestinationPath dist/CasaComune_Portatile.zip
           choco install innosetup -y --no-progress
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/installer.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:CASACOMUNE_VERSIONE" packaging/installer.iss
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -64,12 +67,13 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Pubblica la release "ultima-versione"
+      - name: Pubblica la release con il numero di versione
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
+          V="v${CASACOMUNE_VERSIONE}"
           gh release delete ultima-versione --cleanup-tag --yes || true
-          gh release create ultima-versione dist/* --target "$GITHUB_SHA" \
-            --title "Ultima versione (build automatica)" \
-            --notes "Compilata automaticamente dal commit $GITHUB_SHA. Setup.exe = installer Windows; Portatile.zip = versione portatile Windows; AppImage = Linux."
+          gh release create "$V" dist/* --target "$GITHUB_SHA" --latest \
+            --title "CasaComune $V" \
+            --notes "Versione $CASACOMUNE_VERSIONE, compilata automaticamente dal commit $GITHUB_SHA. Setup.exe = installer Windows; Portatile.zip = versione portatile Windows; AppImage = Linux."
