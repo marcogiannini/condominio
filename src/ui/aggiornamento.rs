@@ -82,7 +82,7 @@ impl Agg {
     pub fn pulsante(&mut self, ui: &mut egui::Ui) {
         let Some(n) = &self.novita else { return };
         let t = format!("⬇  Aggiornamento disponibile · {}", n.ultima.tag);
-        let b = egui::Button::new(RichText::new(t).strong().color(Color32::from_rgb(0x1B, 0x1B, 0x1B))).fill(pal().arancio).rounding(99.0);
+        let b = egui::Button::new(RichText::new(t).strong().color(Color32::from_rgb(0x1B, 0x1B, 0x1B))).fill(pal().arancio).rounding(12.0).min_size(egui::vec2(0.0, 34.0));
         if ui.add(b).on_hover_text("Leggi le novità e aggiorna").clicked() {
             self.finestra = true;
         }

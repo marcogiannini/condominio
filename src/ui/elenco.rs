@@ -222,7 +222,7 @@ pub fn schede(ui: &mut Ui, corrente: &mut usize, nomi: &[&str]) {
             }
             p.galley(r.min + vec2(12.0, 7.0), galley, colore);
             if attiva {
-                p.rect_filled(egui::Rect::from_min_max(r.left_bottom() + vec2(6.0, -3.0), r.right_bottom() - vec2(6.0, 0.0)), 2.0, p0.arancio);
+                p.rect_filled(egui::Rect::from_min_max(r.left_bottom() + vec2(6.0, -3.0), r.right_bottom() - vec2(6.0, 0.0)), 2.0, p0.accento);
             }
             if risp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 *corrente = i;
@@ -237,7 +237,7 @@ pub fn schede(ui: &mut Ui, corrente: &mut usize, nomi: &[&str]) {
 /// Riquadro (scheda) arrotondato per raggruppare i campi di un modulo.
 pub fn riquadro(ui: &mut Ui, f: impl FnOnce(&mut Ui)) {
     let p = pal();
-    egui::Frame::none().fill(p.pannello).stroke(Stroke::new(1.0_f32, p.bordo)).rounding(egui::Rounding::same(12.0)).inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
+    egui::Frame::none().fill(p.pannello).stroke(Stroke::new(1.0_f32, p.bordo)).rounding(egui::Rounding::same(16.0)).inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
         f(ui);
     });
 }
@@ -245,7 +245,7 @@ pub fn riquadro(ui: &mut Ui, f: impl FnOnce(&mut Ui)) {
 /// Pulsante dell'azione principale di un modulo.
 pub fn primario(ui: &mut Ui, t: &str) -> bool {
     let p = pal();
-    ui.add(egui::Button::new(RichText::new(t).strong().color(p.su_accento)).fill(p.accento).rounding(8.0).min_size(vec2(96.0, 30.0))).clicked()
+    ui.add(egui::Button::new(RichText::new(t).strong().color(p.su_accento)).fill(p.accento).rounding(12.0).min_size(vec2(96.0, 32.0))).clicked()
 }
 
 /// Pulsante piatto della barra delle azioni: icona colorata + testo.
