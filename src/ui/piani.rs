@@ -31,7 +31,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         st.n_rate = "4".into();
         st.cadenza = "3".into();
     }
-    ui.group(|ui| {
+    elenco::riquadro(ui, |ui| {
         ui.label(RichText::new("Nuovo piano rate").strong());
         egui::Grid::new("g_piano").num_columns(2).show(ui, |ui| {
             campo(ui, "Nome *", &mut st.nome);

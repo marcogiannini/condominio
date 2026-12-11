@@ -173,7 +173,7 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
         campo(ui, "Note", &mut st.note);
     });
     ui.add_space(4.0);
-    ui.group(|ui| {
+    elenco::riquadro(ui, |ui| {
         ui.label(RichText::new(format!("Salvadanaio disponibile: {}", format_eur(wallet))).strong());
         ui.horizontal(|ui| {
             ui.label("Credito da compensare con questo incasso (€):");

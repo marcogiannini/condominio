@@ -106,7 +106,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
     for p in lista {
         let aperta = st.aperta == Some(p.id);
-        ui.group(|ui| {
+        elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("[{}]", nome_tipo(&p.tipo))).small());
                 ui.label(RichText::new(&p.titolo).strong());

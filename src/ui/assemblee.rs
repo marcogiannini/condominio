@@ -243,7 +243,7 @@ fn dati(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
 fn odg(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
     let bloccato = a.stato == "tenuta" || a.stato == "verbalizzata";
     for p in c.db.elenco_punti(a.id).unwrap_or_default() {
-        ui.group(|ui| {
+        elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("{}. {}", p.numero, p.titolo)).strong());
                 ui.label(format!("· maggioranza {}", nome_magg(&p.maggioranza)));

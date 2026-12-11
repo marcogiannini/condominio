@@ -26,7 +26,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         return;
     }
 
-    ui.group(|ui| {
+    elenco::riquadro(ui, |ui| {
         ui.label(RichText::new("Importa estratto conto (CSV)").strong());
         ui.label("Il file deve avere data, descrizione e importo (o colonne dare/avere). Separatore «;» o «,», date GG/MM/AAAA o AAAA-MM-GG. I movimenti già importati non vengono duplicati.");
         ui.horizontal(|ui| {
@@ -67,7 +67,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.label("Nessun movimento.");
     }
     for m in lista {
-        ui.group(|ui| {
+        elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(data_it(&m.data));
                 eur_colorato(ui, m.importo);

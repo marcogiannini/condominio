@@ -120,7 +120,7 @@ fn solleciti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.add(egui::TextEdit::singleline(&mut st.data_atto).desired_width(100.0));
     });
     for (i, s) in lista.iter().enumerate() {
-        ui.group(|ui| {
+        elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&s.persona).strong());
                 ui.label(format!("capitale {} + interessi {} = {}  ·  ritardo massimo {} gg  ·  {} rate", format_eur(s.capitale), format_eur(s.interessi), format_eur(s.totale()), s.giorni_max, s.rate.len()));

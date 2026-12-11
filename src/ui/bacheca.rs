@@ -73,7 +73,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.label("Nessuna comunicazione.");
     }
     for x in elenco {
-        ui.group(|ui| {
+        elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("[{}]", x.tipo)).small());
                 ui.label(RichText::new(&x.titolo).strong());

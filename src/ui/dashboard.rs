@@ -7,7 +7,7 @@ pub struct Stato {
 }
 
 fn riquadro(ui: &mut Ui, titolo: &str, valore: String, colore: Option<Color32>) {
-    ui.group(|ui| {
+    elenco::riquadro(ui, |ui| {
         ui.set_min_width(190.0);
         ui.vertical(|ui| {
             ui.label(RichText::new(titolo).small());

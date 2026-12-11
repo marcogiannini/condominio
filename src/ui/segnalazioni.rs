@@ -95,7 +95,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
     for t in tickets {
         let aperto = st.aperto == Some(t.id);
-        ui.group(|ui| {
+        elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(PRIORITA.get(t.priorita as usize).copied().unwrap_or("?")).color(colore_priorita(t.priorita)).strong());
                 ui.label(RichText::new(&t.titolo).strong());

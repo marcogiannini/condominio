@@ -34,7 +34,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 }
 
 fn delibere(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
-    ui.group(|ui| {
+    elenco::riquadro(ui, |ui| {
         ui.label(RichText::new(if st.delibera.id == 0 { "Nuova delibera" } else { "Modifica delibera" }).strong());
         if st.delibera.tipo.is_empty() {
             st.delibera.tipo = "preventivo".into();
@@ -86,7 +86,7 @@ fn delibere(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 }
 
 fn esercizi(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
-    ui.group(|ui| {
+    elenco::riquadro(ui, |ui| {
         ui.label(RichText::new("Nuovo esercizio").strong());
         egui::Grid::new("g_es").num_columns(2).show(ui, |ui| {
             campo(ui, "Nome * (es. 2026)", &mut st.esercizio.nome);
