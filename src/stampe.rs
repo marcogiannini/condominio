@@ -60,6 +60,16 @@ ol.odg li { margin-bottom: 1.5mm; }
 p { margin: 1.5mm 0; }
 ul.nota-lista { margin: 1mm 0 1mm 5mm; padding: 0; }
 button { font-size: 11pt; padding: 2mm 5mm; margin-bottom: 4mm; cursor: pointer; }
+.copertina { min-height: 235mm; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; break-after: page; }
+.copertina .alto { border-top: 5mm solid var(--acc); padding-top: 6mm; }
+.copertina .cond { font-size: 11pt; letter-spacing: .08em; text-transform: uppercase; color: var(--acc); font-weight: 700; }
+.copertina .ind { color: var(--muto); margin-top: 1mm; }
+.copertina h1 { font-size: 30pt; margin: 38mm 0 4mm; line-height: 1.12; }
+.copertina .cos { font-size: 12pt; color: var(--muto); max-width: 150mm; }
+.copertina h2 { margin-top: 12mm; }
+.copertina ul { margin: 2mm 0 0 5mm; padding: 0; }
+.copertina li { margin-bottom: 1.2mm; }
+.copertina .basso { border-top: 1px solid var(--bordo); padding-top: 3mm; font-size: 9pt; color: var(--muto); display: flex; justify-content: space-between; gap: 8mm; }
 @media print { button { display: none; } body { padding: 0; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 "#;
 
@@ -75,6 +85,44 @@ pub(crate) fn n(c: Cents) -> String {
 /// Importo senza colorare i negativi (per i prospetti in cui il segno indica un credito, non un errore).
 pub(crate) fn m(c: Cents) -> String {
     esc(&format_eur(c))
+}
+
+/// Descrizione del documento per la copertina: (che cos'è, cosa contiene). `None` per le lettere e i
+/// documenti brevi (convocazioni, verbali, solleciti, ricevute, avvisi), che non hanno copertina.
+fn info_copertina(titolo: &str) -> Option<(&'static str, &'static [&'static str])> {
+    let t = titolo.to_lowercase();
+    let r: (&str, &[&str]) = if t.starts_with("rendiconto consuntivo") {
+        ("Il rendiconto consuntivo è il resoconto annuale della gestione: mostra quanto è stato speso e incassato nell'esercizio e come le spese sono ripartite tra i condòmini (art. 1130-bis c.c.). Viene presentato all'assemblea per l'approvazione.", &["Entrate e spese dell'esercizio, voce per voce", "Ripartizione tra le unità secondo le tabelle millesimali", "Situazione di cassa e dei fondi", "Quote versate, saldi e conguagli"])
+    } else if t.starts_with("preventivo di spesa") {
+        ("Il preventivo è la previsione delle spese dell'esercizio e delle rate che ogni condòmino dovrà versare. Serve all'assemblea per approvare il piano di spesa.", &["Spese previste per voce e per tabella", "Quota preventivata per ciascuna unità", "Piano delle rate e scadenze"])
+    } else if t.starts_with("bilancio individuale") {
+        ("Il bilancio individuale riporta, per un singolo condòmino, la sua quota di spese, quanto ha già versato e il saldo da pagare o da ricevere.", &["Quote di spesa per tabella millesimale", "Versamenti effettuati", "Saldo finale a debito o a credito"])
+    } else if t.starts_with("situazione patrimoniale") {
+        ("La situazione patrimoniale fotografa a una certa data la posizione economica del condominio: disponibilità, crediti verso i condòmini e debiti verso i fornitori.", &["Cassa e conti correnti", "Crediti verso i condòmini (rate non versate)", "Debiti verso fornitori e fondi accantonati"])
+    } else if t.starts_with("situazione versamenti") {
+        ("Prospetto dei versamenti dovuti e ricevuti da ciascun condòmino nell'esercizio, con l'indicazione di quanto resta da pagare.", &["Rate dovute e importi versati per ogni unità", "Saldo per condòmino", "Totali complessivi"])
+    } else if t.starts_with("estratto conto condòmino") {
+        ("L'estratto conto elenca in ordine di data tutti gli addebiti e i pagamenti di un condòmino, con il saldo progressivo.", &["Addebiti (rate, conguagli, interessi)", "Pagamenti ricevuti", "Saldo progressivo e finale"])
+    } else if t.starts_with("estratto conto risorsa") {
+        ("Movimenti e saldo di una risorsa del condominio (conto corrente, cassa o fondo), in ordine cronologico.", &["Entrate e uscite con data e causale", "Saldo progressivo e finale"])
+    } else if t.starts_with("scadenzario") {
+        ("Elenco delle scadenze del condominio in ordine di data, per non dimenticare pagamenti, adempimenti e adunanze.", &["Rate e pagamenti in scadenza", "Adempimenti fiscali e di legge", "Scadenze già superate"])
+    } else if t.starts_with("situazione morosità") {
+        ("Riepilogo dei condòmini che hanno importi scaduti e non pagati, con l'anzianità del debito. È la base per solleciti e recupero crediti.", &["Importi scaduti per condòmino", "Anzianità dei debiti", "Totale delle morosità"])
+    } else if t.starts_with("ritenute d'acconto") {
+        ("Riepilogo delle ritenute d'acconto operate sui compensi a professionisti e imprese, utile per la Certificazione Unica e il modello 770.", &["Compensi, ritenute e netti pagati per percipiente", "Versamenti F24 delle ritenute", "Totali per l'anno"])
+    } else if t.starts_with("situazione subentri") {
+        ("Prospetto dei cambi di proprietà o di occupante avvenuti in corso d'anno e dell'attribuzione delle spese tra cedente e subentrante.", &["Date di subentro per unità", "Spese attribuite a ciascuna parte"])
+    } else if t.starts_with("criteri di ripartizione") {
+        ("Documento che spiega con quali criteri e tabelle millesimali ogni spesa viene divisa tra i condòmini.", &["Tabelle millesimali in uso", "Criteri di ripartizione per categoria di spesa"])
+    } else if t.starts_with("registro dei verbali") {
+        ("Registro cronologico dei verbali delle assemblee condominiali (art. 1130, n. 7, c.c.).", &["Data, tipo ed esito di ogni assemblea", "Presenze e delibere"])
+    } else if t.starts_with("registro degli invii") {
+        ("Registro degli invii della convocazione: prova di chi l'ha ricevuta, come e quando.", &["Destinatario, modalità e data di invio", "Esito dell'invio"])
+    } else {
+        return None;
+    };
+    Some(r)
 }
 
 impl Db {
@@ -95,14 +143,35 @@ impl Db {
         } else {
             format!("Amministratore: {}{}", esc(&studio), if studio_ind.trim().is_empty() { String::new() } else { format!(" ({})", esc(&studio_ind)) })
         };
+        let pre = if nome.trim().to_lowercase().starts_with("condominio") { "" } else { "Condominio " };
+        let copertina = if self.leggi_imp("stampe_copertina") == "0" {
+            String::new()
+        } else if let Some((cos, contenuto)) = info_copertina(titolo) {
+            format!(
+                "<section class=\"copertina\"><div class=\"alto\"><div class=\"cond\">{pre}{c}</div><div class=\"ind\">{d}</div>\
+                 <h1>{t}</h1><p class=\"cos\">{cos}</p>\
+                 <h2>Cosa contiene</h2><ul>{li}</ul></div>\
+                 <div class=\"basso\"><span>{a}</span><span>Stampato il {dt}</span></div></section>",
+                c = esc(&nome),
+                d = dettagli.join(" – "),
+                t = esc(titolo),
+                cos = esc(cos),
+                li = contenuto.iter().map(|x| format!("<li>{}</li>", esc(x))).collect::<String>(),
+                a = amm,
+                dt = data_it(&oggi_iso()),
+            )
+        } else {
+            String::new()
+        };
         Ok(format!(
             "<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>{t} – {c}</title><style>{css}</style></head><body>\
-             <button onclick=\"window.print()\">Stampa / Salva in PDF</button>\
+             <button onclick=\"window.print()\">Stampa / Salva in PDF</button>{cop}\
              <div class=\"fascia\"><div class=\"cond\">{pre}{c}</div><h1>{t}</h1>\
              <div class=\"testata\">{d}{sep}{a}{sep2}Stampato il {dt}</div></div>{b}</body></html>",
             t = esc(titolo),
             css = CSS,
-            pre = if nome.trim().to_lowercase().starts_with("condominio") { "" } else { "Condominio " },
+            pre = pre,
+            cop = copertina,
             c = esc(&nome),
             d = dettagli.join(" – "),
             sep = if dettagli.is_empty() || amm.is_empty() { "" } else { " · " },

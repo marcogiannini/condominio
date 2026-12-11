@@ -212,3 +212,14 @@ fn convocazione_e_verbale_assemblea() {
         std::fs::write(format!("{dir}/registro_verbali.html"), rv).unwrap();
     }
 }
+
+#[test]
+fn le_stampe_hanno_la_copertina_ma_le_lettere_no() {
+    let (db, cond, es) = demo();
+    let h = db.html_rendiconto(es).unwrap();
+    assert!(h.contains("class=\"copertina\""));
+    assert!(h.contains("Cosa contiene"));
+    assert!(db.html_testo(cond, "Verbale di assemblea", "testo").unwrap().find("class=\"copertina\"").is_none());
+    db.imposta("stampe_copertina", "0").unwrap();
+    assert!(!db.html_rendiconto(es).unwrap().contains("class=\"copertina\""));
+}
