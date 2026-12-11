@@ -36,10 +36,10 @@ const GRIGIO: Color32 = Color32::from_rgb(90, 90, 100);
 /// Agenda … Movimenti | Attività … Fornitori | Calc., Pubblica, Aiuto.
 pub static GRUPPI: &[Gruppo] = &[
     Gruppo { nome: "Agenda", icona: "📅", colore: ROSSO, voci: &[v(S::Agenda, None, "Agenda"), v(S::Dashboard, None, "Cruscotto e notifiche")] },
-    Gruppo { nome: "Scheda condominio", icona: "🗂", colore: BLU, voci: &[v(S::Scheda, None, "Scheda condominio")] },
+    Gruppo { nome: "Scheda condominio", icona: "🏢", colore: BLU, voci: &[v(S::Scheda, None, "Scheda condominio")] },
     Gruppo {
         nome: "Condomìni",
-        icona: "🏢",
+        icona: "🏠",
         colore: BLU,
         voci: &[
             v(S::Scelta, None, "Scegli il condominio"),
@@ -51,6 +51,7 @@ pub static GRUPPI: &[Gruppo] = &[
         ],
     },
     Gruppo { nome: "Unità", icona: "🚪", colore: BLU, voci: &[v(S::Unita, None, "Unità e titolarità")] },
+    Gruppo { nome: "Persone", icona: "👤", colore: ARANCIO, voci: &[v(S::Persone, None, "Persone")] },
     Gruppo { nome: "Tabelle", icona: "📊", colore: ARANCIO, voci: &[v(S::Millesimi, None, "Tabelle millesimali"), v(S::Preventivo, Some(3), "Riparti e riduzioni")] },
     Gruppo { nome: "Conti", icona: "📒", colore: GRIGIO, voci: &[v(S::Conti, None, "Piano dei conti e preventivo")] },
     Gruppo {
@@ -67,31 +68,46 @@ pub static GRUPPI: &[Gruppo] = &[
         ],
     },
     Gruppo {
-        nome: "Movimenti",
-        icona: "🔁",
-        colore: ARANCIO,
-        voci: &[
-            v(S::Contabilita, Some(1), "Movimenti di gestione"),
-            v(S::Fornitori, Some(1), "Fatture"),
-            v(S::Incassi, Some(2), "Movimenti personali"),
-            v(S::Incassi, Some(0), "Versamenti rate"),
-            v(S::Contabilita, Some(0), "Giroconti e conti"),
-            v(S::Incassi, Some(3), "Operazioni su fondi"),
-            v(S::Banca, None, "Banca"),
-        ],
+        nome: "Incassi",
+        icona: "📥",
+        colore: VERDE,
+        voci: &[v(S::Incassi, Some(0), "Versamenti rate"), v(S::Incassi, Some(2), "Movimenti personali"), v(S::Incassi, Some(3), "Operazioni su fondi")],
     },
-    Gruppo { nome: "Attività", icona: "🛠", colore: BLU, voci: &[v(S::Segnalazioni, None, "Segnalazioni guasto"), v(S::Pratiche, None, "Interventi, sinistri, legali")] },
-    Gruppo { nome: "Parti comuni", icona: "🏠", colore: VERDE, voci: &[v(S::Documenti, None, "Documenti e archivio")] },
-    Gruppo { nome: "Assemblee", icona: "👥", colore: ARANCIO, voci: &[v(S::Assemblee, None, "Assemblee e verbali")] },
-    Gruppo { nome: "Persone", icona: "👤", colore: ARANCIO, voci: &[v(S::Persone, None, "Persone")] },
     Gruppo {
         nome: "Fornitori",
         icona: "🚚",
         colore: ARANCIO,
-        voci: &[v(S::Fornitori, Some(0), "Fornitori"), v(S::Fornitori, Some(2), "Ritenute da versare")],
+        voci: &[v(S::Fornitori, Some(0), "Fornitori"), v(S::Fornitori, Some(1), "Fatture"), v(S::Fornitori, Some(2), "Ritenute da versare")],
     },
-    Gruppo { nome: "Pubblica", icona: "🌐", colore: VERDE, voci: &[v(S::Bacheca, Some(0), "Bacheca e circolari"), v(S::Bacheca, Some(1), "Registro e-mail")] },
+    Gruppo {
+        nome: "Movimenti",
+        icona: "🔁",
+        colore: ARANCIO,
+        voci: &[v(S::Contabilita, Some(1), "Movimenti di gestione"), v(S::Contabilita, Some(0), "Giroconti e conti"), v(S::Banca, None, "Banca")],
+    },
+    Gruppo {
+        nome: "Bilanci",
+        icona: "📈",
+        colore: BLU,
+        voci: &[v(S::Bilanci, Some(0), "Preventivo e consuntivo"), v(S::Bilanci, Some(1), "Bilancio individuale"), v(S::Bilanci, Some(2), "Conguaglio")],
+    },
+    Gruppo { nome: "Assemblee", icona: "👥", colore: ARANCIO, voci: &[v(S::Assemblee, None, "Assemblee e verbali")] },
+    Gruppo { nome: "Attività", icona: "🔧", colore: BLU, voci: &[v(S::Segnalazioni, None, "Segnalazioni guasto"), v(S::Pratiche, None, "Interventi, sinistri, legali")] },
+    Gruppo { nome: "Parti comuni", icona: "📁", colore: VERDE, voci: &[v(S::Documenti, None, "Documenti e archivio")] },
+    Gruppo { nome: "Pubblica", icona: "📢", colore: VERDE, voci: &[v(S::Bacheca, Some(0), "Bacheca e circolari"), v(S::Bacheca, Some(1), "Registro e-mail")] },
 ];
+
+/// Titolo di raggruppamento mostrato nella barra laterale prima del gruppo indicato.
+pub fn titolo_prima_di(nome: &str) -> Option<&'static str> {
+    match nome {
+        "Condomìni" => Some("ANAGRAFICHE"),
+        "Rate" => Some("ENTRATE"),
+        "Fornitori" => Some("USCITE"),
+        "Bilanci" => Some("BILANCI"),
+        "Assemblee" => Some("VITA DEL CONDOMINIO"),
+        _ => None,
+    }
+}
 
 
 #[derive(Clone, Copy, PartialEq, Eq)]

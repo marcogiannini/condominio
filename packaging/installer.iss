@@ -17,6 +17,8 @@ Compression=lzma2
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
+SetupIconFile=condominio.ico
+UninstallDisplayIcon={app}\condominio.exe
 UninstallDisplayName={#AppName}
 
 [Languages]

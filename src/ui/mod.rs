@@ -36,7 +36,7 @@ mod segnalazioni;
 mod struttura;
 mod unita;
 
-use struttura::{Cmd, GRUPPI, MENU};
+use struttura::{titolo_prima_di, Cmd, GRUPPI, MENU};
 use tema::pal;
 
 // ------------------------------------------------------------------ messaggi
@@ -630,68 +630,73 @@ impl App {
             .unwrap_or_else(|| "Nessun esercizio".to_string());
         let mut vai_scelta = false;
         egui::SidePanel::left("laterale")
-            .exact_width(230.0)
+            .exact_width(236.0)
             .resizable(false)
-            .frame(egui::Frame::none().fill(p.pannello).stroke(egui::Stroke::new(1.0_f32, p.bordo)).inner_margin(egui::Margin::symmetric(12.0, 14.0)))
+            .frame(egui::Frame::none().fill(p.lat_bg).inner_margin(egui::Margin { left: 12.0, right: 12.0, top: 14.0, bottom: 12.0 }))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    let (r, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
-                    ui.painter().rect_filled(r, 8.0, p.accento);
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "CC", egui::FontId::proportional(15.0), p.su_accento);
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(38.0, 38.0), egui::Sense::hover());
+                    tema::logo(ui.painter(), r);
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.label(RichText::new("CasaComune").strong().size(18.0));
-                        ui.label(RichText::new(format!("versione {}", VERSIONE)).size(10.5).weak());
+                        ui.label(RichText::new("CasaComune").strong().size(19.0).color(Color32::WHITE));
+                        ui.label(RichText::new(format!("versione {}", VERSIONE)).size(10.5).color(p.lat_muto));
                     });
                 });
                 ui.add_space(12.0);
                 // condominio attivo
-                let (r, risp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 68.0), egui::Sense::click());
+                let (r, risp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 66.0), egui::Sense::click());
                 let pt = ui.painter();
-                pt.rect_filled(r, 12.0, p.sel_bg);
-                pt.rect_stroke(r, 12.0, egui::Stroke::new(2.0_f32, p.accento));
+                pt.rect_filled(r, 10.0, if risp.hovered() { p.lat_sel } else { p.lat_riquadro });
+                pt.rect_filled(egui::Rect::from_min_size(r.min, egui::vec2(4.0, r.height())), egui::Rounding { nw: 10.0, sw: 10.0, ne: 0.0, se: 0.0 }, p.arancio);
                 let clip = pt.with_clip_rect(r.shrink(6.0));
-                clip.text(r.left_top() + egui::vec2(12.0, 12.0), egui::Align2::LEFT_CENTER, "CONDOMINIO ATTIVO", egui::FontId::proportional(10.5), p.sel_fg);
-                clip.text(r.left_top() + egui::vec2(12.0, 31.0), egui::Align2::LEFT_CENTER, &nome_cond, egui::FontId::proportional(16.0), p.testo);
-                clip.text(r.left_top() + egui::vec2(12.0, 53.0), egui::Align2::LEFT_CENTER, "Cambia  ›", egui::FontId::proportional(12.5), p.sel_fg);
+                clip.text(r.left_top() + egui::vec2(16.0, 12.0), egui::Align2::LEFT_CENTER, "CONDOMINIO ATTIVO", egui::FontId::proportional(10.0), p.lat_muto);
+                clip.text(r.left_top() + egui::vec2(16.0, 30.0), egui::Align2::LEFT_CENTER, &nome_cond, egui::FontId::proportional(15.5), Color32::WHITE);
+                clip.text(r.left_top() + egui::vec2(16.0, 51.0), egui::Align2::LEFT_CENTER, "Cambia condominio  ›", egui::FontId::proportional(12.0), p.arancio);
                 if risp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     vai_scelta = true;
                 }
-                ui.add_space(8.0);
+                ui.add_space(6.0);
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     ui.add_space(2.0);
                     ui.horizontal(|ui| {
-                        if ui.button("🔢 Calc.").clicked() {
+                        if ui.add(egui::Button::new(RichText::new("🔢 Calcolatrice").color(p.lat_testo).size(12.5)).fill(p.lat_riquadro).stroke(egui::Stroke::NONE)).clicked() {
                             cmd = Some(Cmd::Calcolatrice);
                         }
-                        if ui.button("❓ Aiuto").clicked() {
+                        if ui.add(egui::Button::new(RichText::new("❓ Aiuto").color(p.lat_testo).size(12.5)).fill(p.lat_riquadro).stroke(egui::Stroke::NONE)).clicked() {
                             cmd = Some(Cmd::Guida);
                         }
                     });
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(es_testo).small().color(p.lat_testo));
+                    ui.label(RichText::new("ESERCIZIO DI LAVORO").size(10.0).color(p.lat_muto));
                     ui.add_space(4.0);
-                    ui.label(RichText::new(es_testo).small().color(p.muto));
-                    ui.label(RichText::new("Esercizio di lavoro").small().color(p.muto));
-                    ui.separator();
                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 2.0;
+                            ui.spacing_mut().item_spacing.y = 1.0;
                             for (i, g) in GRUPPI.iter().enumerate() {
-                                let (r, risp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::click());
+                                if let Some(t) = titolo_prima_di(g.nome) {
+                                    ui.add_space(6.0);
+                                    ui.label(RichText::new(t).size(10.0).strong().color(p.lat_muto));
+                                    ui.add_space(1.0);
+                                }
+                                let (r, risp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 29.0), egui::Sense::click());
                                 let on = attivo == i;
                                 let pt = ui.painter();
                                 if on {
-                                    pt.rect_filled(r, 8.0, p.sel_bg);
+                                    pt.rect_filled(r, 8.0, p.lat_sel);
+                                    pt.rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(0.0, 6.0), egui::vec2(3.5, r.height() - 12.0)), 2.0, p.arancio);
                                 } else if risp.hovered() {
-                                    pt.rect_filled(r, 8.0, p.hover);
+                                    pt.rect_filled(r, 8.0, p.lat_hover);
                                 }
-                                let pallino = egui::Rect::from_center_size(r.left_center() + egui::vec2(16.0, 0.0), egui::vec2(8.0, 8.0));
-                                pt.rect_filled(pallino, 2.0, if on { p.accento } else { p.bordo2 });
-                                let (col, font) = if on { (p.sel_fg, egui::FontId::proportional(14.0)) } else { (p.testo, egui::FontId::proportional(14.0)) };
-                                pt.text(r.left_center() + egui::vec2(30.0, 0.0), egui::Align2::LEFT_CENTER, g.nome, font.clone(), col);
+                                let col = if on { Color32::WHITE } else { p.lat_testo };
+                                pt.text(r.left_center() + egui::vec2(20.0, 0.0), egui::Align2::CENTER_CENTER, g.icona, egui::FontId::proportional(14.0), if on { p.arancio } else { p.lat_muto });
+                                let font = egui::FontId::proportional(14.0);
+                                pt.text(r.left_center() + egui::vec2(38.0, 0.0), egui::Align2::LEFT_CENTER, g.nome, font.clone(), col);
                                 if on {
-                                    pt.text(r.left_center() + egui::vec2(30.5, 0.0), egui::Align2::LEFT_CENTER, g.nome, font, col);
+                                    pt.text(r.left_center() + egui::vec2(38.5, 0.0), egui::Align2::LEFT_CENTER, g.nome, font, col);
                                 }
-                                if risp.clicked() {
+                                if risp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                                     scelto = Some(i);
                                 }
                             }
@@ -719,29 +724,36 @@ impl App {
         let gruppo = &GRUPPI[self.gruppo];
         let vista = gruppo.voci.iter().find(|v| v.sez == self.sezione && v.tab == self.tab).or_else(|| gruppo.voci.iter().find(|v| v.sez == self.sezione)).map(|v| v.nome).unwrap_or(gruppo.nome);
         let mut cambia = false;
+        let es_testo = self
+            .cond
+            .and_then(|c| self.db.elenco_esercizi(c).ok())
+            .and_then(|v| v.into_iter().find(|e| Some(e.id) == self.esercizio))
+            .map(|e| format!("Esercizio {}  ({} – {})", e.nome, data_it(&e.dal), data_it(&e.al)));
         egui::TopBottomPanel::top("intestazione")
-            .exact_height(50.0)
-            .frame(egui::Frame::none().fill(p.pannello).inner_margin(egui::Margin::symmetric(16.0, 8.0)).stroke(egui::Stroke::new(1.0_f32, p.bordo)))
+            .exact_height(56.0)
+            .frame(egui::Frame::none().fill(p.barra).inner_margin(egui::Margin::symmetric(18.0, 8.0)))
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    if let Some(n) = &nome_cond {
-                        let g = ui.painter().layout_no_wrap(n.clone(), egui::FontId::proportional(14.5), p.su_accento);
-                        let (r, _) = ui.allocate_exact_size(g.size() + egui::vec2(24.0, 10.0), egui::Sense::hover());
-                        ui.painter().rect_filled(r, 99.0, p.accento);
-                        ui.painter().galley(r.min + egui::vec2(12.0, 5.0), g, p.su_accento);
-                        ui.label(RichText::new("›").color(p.muto));
-                    }
-                    ui.label(RichText::new(vista).strong().size(19.0));
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.label(RichText::new(nome_cond.clone().unwrap_or_else(|| "Nessun condominio".into())).strong().size(18.0).color(p.su_barra));
+                        if let Some(e) = &es_testo {
+                            ui.label(RichText::new(e).size(11.5).color(Color32::from_rgb(0xBF, 0xD6, 0xF2)));
+                        }
+                    });
+                    ui.add_space(14.0);
+                    ui.label(RichText::new("›").size(20.0).color(p.arancio));
+                    ui.label(RichText::new(vista).strong().size(19.0).color(p.su_barra));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let (r, risp) = ui.allocate_exact_size(egui::vec2(42.0, 24.0), egui::Sense::click());
                         let on = self.scuro;
-                        ui.painter().rect_filled(r, 99.0, if on { p.accento } else { p.bordo2 });
+                        ui.painter().rect_filled(r, 99.0, if on { p.arancio } else { Color32::from_rgb(0x15, 0x45, 0x85) });
                         let x = if on { r.right() - 13.0 } else { r.left() + 13.0 };
                         ui.painter().circle_filled(egui::pos2(x, r.center().y), 9.0, Color32::WHITE);
                         if risp.on_hover_text("Tema scuro").clicked() {
                             cambia = true;
                         }
-                        ui.label(RichText::new("Scuro").color(p.muto));
+                        ui.label(RichText::new("Tema scuro").color(Color32::from_rgb(0xBF, 0xD6, 0xF2)));
                     });
                 });
             });
@@ -1082,7 +1094,13 @@ impl eframe::App for App {
 /// Avvia l'applicazione nativa.
 pub fn avvia(db: Db) -> eframe::Result<()> {
     let opzioni = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([980.0, 600.0]).with_title("CasaComune"),
+        viewport: {
+            let mut v = egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([980.0, 600.0]).with_title("CasaComune");
+            if let Ok(icona) = eframe::icon_data::from_png_bytes(include_bytes!("../../packaging/condominio.png")) {
+                v = v.with_icon(std::sync::Arc::new(icona));
+            }
+            v
+        },
         ..Default::default()
     };
     eframe::run_native("CasaComune", opzioni, Box::new(|cc| Ok(Box::new(App::new(cc, db)))))

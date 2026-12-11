@@ -118,7 +118,8 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.add_space(14.0);
-        ui.label(RichText::new("🏢").size(54.0).color(BLU));
+        let (r, _) = ui.allocate_exact_size(egui::vec2(64.0, 64.0), egui::Sense::hover());
+        tema::logo(ui.painter(), r);
         ui.add_space(8.0);
         ui.vertical(|ui| {
             ui.label(RichText::new(if studio.trim().is_empty() { "CasaComune" } else { studio.trim() }).size(26.0).strong());
