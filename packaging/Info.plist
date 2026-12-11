@@ -2,9 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>CasaComune</string>
-  <key>CFBundleDisplayName</key><string>CasaComune</string>
-  <key>CFBundleIdentifier</key><string>it.casacomune.gestionale</string>
+  <key>CFBundleName</key><string>Amministrabile</string>
+  <key>CFBundleDisplayName</key><string>Amministrabile</string>
+  <key>CFBundleIdentifier</key><string>it.amministrabile.gestionale</string>
   <key>CFBundleExecutable</key><string>condominio</string>
   <key>CFBundleIconFile</key><string>condominio</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -13,6 +13,6 @@
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.finance</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>CasaComune – software libero</string>
+  <key>NSHumanReadableCopyright</key><string>Amministrabile – software libero</string>
 </dict>
 </plist>

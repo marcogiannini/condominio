@@ -4,8 +4,8 @@ fn main() {
     {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("packaging/condominio.ico");
-        res.set("ProductName", "CasaComune");
-        res.set("FileDescription", "CasaComune – gestione condominio");
+        res.set("ProductName", "Amministrabile");
+        res.set("FileDescription", "Amministrabile – gestione condominio");
         if let Err(e) = res.compile() {
             println!("cargo:warning=icona Windows non incorporata: {e}");
         }

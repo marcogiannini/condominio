@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera l'icona di CasaComune: packaging/condominio.png (256 px) e packaging/condominio.ico (16-256 px)."""
+"""Genera l'icona di Amministrabile: packaging/condominio.png (256 px) e packaging/condominio.ico (16-256 px)."""
 from PIL import Image, ImageDraw
 import os
 

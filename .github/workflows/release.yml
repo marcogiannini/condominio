@@ -32,18 +32,18 @@ jobs:
       - name: Versione portatile (zip) e installer
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist/CasaComune_Portatile | Out-Null
-          Copy-Item target/release/condominio.exe dist/CasaComune_Portatile/
-          "Modalita portatile: i dati sono salvati nella cartella 'dati' accanto a questo programma." | Out-File dist/CasaComune_Portatile/portable.txt -Encoding utf8
-          Compress-Archive -Path dist/CasaComune_Portatile -DestinationPath dist/CasaComune_Portatile.zip
+          New-Item -ItemType Directory -Force dist/Amministrabile_Portatile | Out-Null
+          Copy-Item target/release/condominio.exe dist/Amministrabile_Portatile/
+          "Modalita portatile: i dati sono salvati nella cartella 'dati' accanto a questo programma." | Out-File dist/Amministrabile_Portatile/portable.txt -Encoding utf8
+          Compress-Archive -Path dist/Amministrabile_Portatile -DestinationPath dist/Amministrabile_Portatile.zip
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:CASACOMUNE_VERSIONE" packaging/installer.iss
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
-            dist/CasaComune_Setup.exe
-            dist/CasaComune_Portatile.zip
+            dist/Amministrabile_Setup.exe
+            dist/Amministrabile_Portatile.zip
 
   appimage:
     needs: test
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: CasaComune-x86_64.AppImage
+          path: Amministrabile-x86_64.AppImage
 
   macos:
     needs: test
@@ -69,7 +69,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: macos
-          path: dist/CasaComune-macOS.dmg
+          path: dist/Amministrabile-macOS.dmg
 
   release:
     needs: [windows, appimage, macos]
@@ -97,5 +97,5 @@ jobs:
           echo "Setup.exe = installer Windows; Portatile.zip = versione portatile Windows; AppImage = Linux; macOS.dmg = macOS (Apple Silicon e Intel)." >> note.md
           gh release delete ultima-versione --cleanup-tag --yes || true
           gh release create "$V" dist/* --target "$GITHUB_SHA" --latest \
-            --title "CasaComune $V" \
+            --title "Amministrabile $V" \
             --notes-file note.md

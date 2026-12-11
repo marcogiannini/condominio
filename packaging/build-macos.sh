@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crea CasaComune.app (binario universale Apple Silicon + Intel) e il disco CasaComune-macOS.dmg.
+# Crea Amministrabile.app (binario universale Apple Silicon + Intel) e il disco Amministrabile-macOS.dmg.
 # Da eseguire su macOS. Variabile opzionale: CASACOMUNE_VERSIONE (es. 1.0.20).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,7 +10,7 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 cargo build --release --locked --target aarch64-apple-darwin
 cargo build --release --locked --target x86_64-apple-darwin
 
-APP="dist/CasaComune.app"
+APP="dist/Amministrabile.app"
 rm -rf dist/mac && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create -output "$APP/Contents/MacOS/condominio" \
   target/aarch64-apple-darwin/release/condominio target/x86_64-apple-darwin/release/condominio
@@ -21,5 +21,5 @@ codesign --force --deep --sign - "$APP"
 
 mkdir -p dist/mac && cp -R "$APP" dist/mac/
 ln -s /Applications dist/mac/Applications
-hdiutil create -volname "CasaComune" -srcfolder dist/mac -ov -format UDZO dist/CasaComune-macOS.dmg
-echo "Creato dist/CasaComune-macOS.dmg"
+hdiutil create -volname "Amministrabile" -srcfolder dist/mac -ov -format UDZO dist/Amministrabile-macOS.dmg
+echo "Creato dist/Amministrabile-macOS.dmg"

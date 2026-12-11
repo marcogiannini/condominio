@@ -164,7 +164,7 @@ impl<T> Cache<T> {
 
 /// Salva una pagina HTML (A4, pronta per la stampa o per «Salva come PDF») e la apre nel browser predefinito.
 pub fn apri_html_file(nome: &str, html: &str) -> anyhow::Result<std::path::PathBuf> {
-    let dir = std::env::temp_dir().join("casacomune-stampe");
+    let dir = std::env::temp_dir().join("amministrabile-stampe");
     std::fs::create_dir_all(&dir)?;
     let pulito: String = nome.chars().map(|ch| if ch.is_alphanumeric() { ch } else { '_' }).collect();
     let file = dir.join(format!("{}_{}.html", pulito, chrono::Local::now().format("%Y%m%d_%H%M%S")));
@@ -649,7 +649,7 @@ impl App {
                     tema::logo(ui.painter(), r);
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.label(RichText::new("CasaComune").strong().size(19.0).color(Color32::WHITE));
+                        ui.label(RichText::new("Amministrabile").strong().size(19.0).color(Color32::WHITE));
                         ui.label(RichText::new(format!("versione {}", VERSIONE)).size(10.5).color(p.lat_muto));
                     });
                 });
@@ -777,9 +777,9 @@ impl App {
         }
     }
 
-    /// Titolo della finestra: «CasaComune > Condominio > Esercizio (dal – al)».
+    /// Titolo della finestra: «Amministrabile > Condominio > Esercizio (dal – al)».
     fn aggiorna_titolo(&mut self, ctx: &egui::Context) {
-        let mut t = format!("CasaComune {}", VERSIONE);
+        let mut t = format!("Amministrabile {}", VERSIONE);
         if let Some(c) = self.condomini.iter().find(|c| Some(c.id) == self.cond) {
             t.push_str(&format!(" > {}", c.nome));
             let es = self.cond.and_then(|c| self.db.elenco_esercizi(c).ok()).and_then(|v| v.into_iter().find(|e| Some(e.id) == self.esercizio));
@@ -1121,7 +1121,7 @@ impl eframe::App for App {
 pub fn avvia(db: Db) -> eframe::Result<()> {
     let opzioni = eframe::NativeOptions {
         viewport: {
-            let mut v = egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([980.0, 600.0]).with_title("CasaComune");
+            let mut v = egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([980.0, 600.0]).with_title("Amministrabile");
             if let Ok(icona) = eframe::icon_data::from_png_bytes(include_bytes!("../../packaging/condominio.png")) {
                 v = v.with_icon(std::sync::Arc::new(icona));
             }
@@ -1129,7 +1129,7 @@ pub fn avvia(db: Db) -> eframe::Result<()> {
         },
         ..Default::default()
     };
-    eframe::run_native("CasaComune", opzioni, Box::new(|cc| Ok(Box::new(App::new(cc, db)))))
+    eframe::run_native("Amministrabile", opzioni, Box::new(|cc| Ok(Box::new(App::new(cc, db)))))
 }
 
 #[cfg(test)]

@@ -163,7 +163,7 @@ pub fn applica(ctx: &egui::Context, scuro: bool) {
     ctx.set_style(style);
 }
 
-/// Logo di CasaComune (stesso disegno dell'icona dell'applicazione) dentro `r`.
+/// Logo di Amministrabile (stesso disegno dell'icona dell'applicazione) dentro `r`.
 pub fn logo(pt: &egui::Painter, r: egui::Rect) {
     let p = pal();
     let w = r.width();

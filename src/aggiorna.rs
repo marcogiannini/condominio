@@ -32,7 +32,7 @@ pub struct Novita {
     pub elenco: Vec<Versione>,
 }
 
-/// Estrae il numero di release da «1.0.21», «v1.0.21» o «CasaComune 1.0.21».
+/// Estrae il numero di release da «1.0.21», «v1.0.21» o «Amministrabile 1.0.21».
 pub fn numero_versione(s: &str) -> Option<u32> {
     let t = s.trim().trim_start_matches(|c: char| !c.is_ascii_digit());
     let t = t.split_whitespace().next()?;
@@ -55,7 +55,7 @@ fn agente() -> ureq::Agent {
         .try_proxy_from_env(true)
         .timeout_connect(std::time::Duration::from_secs(8))
         .timeout_read(std::time::Duration::from_secs(30))
-        .user_agent("CasaComune-aggiornamenti")
+        .user_agent("Amministrabile-aggiornamenti")
         .build()
 }
 
@@ -141,7 +141,7 @@ pub fn descrizione(inst: Installazione) -> &'static str {
         Installazione::WindowsInstallato => "Verrà scaricato il programma di installazione, che si avvia da solo: i tuoi dati non vengono toccati.",
         Installazione::WindowsPortatile => "Verrà sostituito il programma nella cartella portatile; la cartella «dati» resta com'è.",
         Installazione::AppImage => "Verrà sostituito il file AppImage in uso; i tuoi dati non vengono toccati.",
-        Installazione::MacOs => "Verrà scaricata l'immagine disco: aprila e trascina CasaComune in Applicazioni.",
+        Installazione::MacOs => "Verrà scaricata l'immagine disco: aprila e trascina Amministrabile in Applicazioni.",
         Installazione::Altro => "Per questa installazione apri la pagina della release e scarica il pacchetto adatto.",
     }
 }
@@ -257,7 +257,7 @@ pub fn applica(v: &Versione, inst: Installazione, stato: &Arc<Mutex<Avanzamento>
             let dest = cartella_scarico().join(&p.nome);
             scarica(&p.url, &dest, stato)?;
             opener::open(&dest).ok();
-            Ok(Esito::Manuale(format!("Scaricato in {}. Trascina CasaComune in Applicazioni (sostituendo la vecchia) e riavvialo.", dest.display())))
+            Ok(Esito::Manuale(format!("Scaricato in {}. Trascina Amministrabile in Applicazioni (sostituendo la vecchia) e riavvialo.", dest.display())))
         }
         Installazione::Altro => unreachable!(),
     }
@@ -278,7 +278,7 @@ mod prove {
     fn numeri_di_versione() {
         assert_eq!(numero_versione("v1.0.21"), Some(21));
         assert_eq!(numero_versione("1.0.5"), Some(5));
-        assert_eq!(numero_versione("CasaComune v1.0.9"), Some(9));
+        assert_eq!(numero_versione("Amministrabile v1.0.9"), Some(9));
         assert_eq!(numero_versione("0.1"), None);
         assert_eq!(numero_versione("ultima-versione"), None);
     }
@@ -287,7 +287,7 @@ mod prove {
     fn novita_e_pacchetti() {
         let json = r#"[
           {"tag_name":"v1.0.20","body":"- vecchia","assets":[]},
-          {"tag_name":"v1.0.22","body":"- B","assets":[{"name":"CasaComune_Setup.exe","browser_download_url":"https://x/s.exe","size":10},{"name":"CasaComune-x86_64.AppImage","browser_download_url":"https://x/a","size":20}]},
+          {"tag_name":"v1.0.22","body":"- B","assets":[{"name":"Amministrabile_Setup.exe","browser_download_url":"https://x/s.exe","size":10},{"name":"Amministrabile-x86_64.AppImage","browser_download_url":"https://x/a","size":20}]},
           {"tag_name":"v1.0.21","body":"- A","assets":[]},
           {"tag_name":"v1.0.23","draft":true,"body":"bozza","assets":[]},
           {"tag_name":"ultima-versione","body":"x","assets":[]}

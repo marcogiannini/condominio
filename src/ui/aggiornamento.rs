@@ -101,7 +101,7 @@ impl Agg {
         let mut avvia = false;
         let mut pagina = false;
         let occupato = self.corso.as_ref().map(|c| c.lock().unwrap().fine.is_none()).unwrap_or(false);
-        egui::Window::new("Nuova versione di CasaComune").open(&mut aperta).collapsible(false).resizable(true).default_width(560.0).default_height(460.0).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
+        egui::Window::new("Nuova versione di Amministrabile").open(&mut aperta).collapsible(false).resizable(true).default_width(560.0).default_height(460.0).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
             let attuale = aggiorna::versione_corrente().map(|n| format!("versione 1.0.{n}")).unwrap_or_else(|| "compilazione locale".into());
             ui.label(RichText::new(format!("Disponibile la versione {}", n.ultima.tag.trim_start_matches('v'))).size(18.0).strong().color(p.accento));
             ui.label(RichText::new(format!("Stai usando la {attuale}. Ecco cosa c'è di nuovo:").replace("la compilazione", "una compilazione")).color(p.muto));

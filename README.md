@@ -1,4 +1,4 @@
-# CasaComune
+# Amministrabile
 
 Gestionale condominiale **nativo** scritto in Rust (interfaccia egui, database SQLite incorporato).
 Nessun server, nessuna installazione: i dati restano sul computer dell'amministratore.
@@ -43,15 +43,15 @@ cargo test                   # test del nucleo contabile e legale
 
 ### Linux (AppImage)
 ```bash
-./packaging/build-appimage.sh   # produce CasaComune-x86_64.AppImage
+./packaging/build-appimage.sh   # produce Amministrabile-x86_64.AppImage
 ```
 Richiede le librerie grafiche di sistema (X11 o Wayland, OpenGL), presenti in ogni desktop.
 
 ### macOS
 ```bash
-./packaging/build-macos.sh      # produce dist/CasaComune-macOS.dmg (Apple Silicon + Intel)
+./packaging/build-macos.sh      # produce dist/Amministrabile-macOS.dmg (Apple Silicon + Intel)
 ```
-Il programma non è firmato con un certificato Apple: al primo avvio fai clic destro su CasaComune → *Apri* (oppure
+Il programma non è firmato con un certificato Apple: al primo avvio fai clic destro su Amministrabile → *Apri* (oppure
 *Impostazioni di sistema → Privacy e sicurezza → Apri comunque*).
 
 ### Windows
@@ -60,10 +60,10 @@ cargo build --release           # target\release\condominio.exe
 ```
 Il workflow `.github/workflows/release.yml` (avvio manuale da *Actions → Build → Run workflow*) produce:
 
-* `CasaComune_Setup.exe` – installer per l'utente corrente (senza diritti di amministratore);
-* `CasaComune_Portatile.zip` – cartella autonoma: decomprimila ovunque (anche su chiavetta USB).
+* `Amministrabile_Setup.exe` – installer per l'utente corrente (senza diritti di amministratore);
+* `Amministrabile_Portatile.zip` – cartella autonoma: decomprimila ovunque (anche su chiavetta USB).
   La presenza di `portable.txt` accanto all'exe fa salvare i dati nella cartella `dati` vicina al programma;
-* l'AppImage Linux e il disco `CasaComune-macOS.dmg` (macOS 11 o successivo).
+* l'AppImage Linux e il disco `Amministrabile-macOS.dmg` (macOS 11 o successivo).
 
 ## Dove sono i dati
 

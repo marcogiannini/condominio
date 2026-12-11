@@ -1,5 +1,5 @@
 ; Inno Setup – installer per utente corrente (non richiede privilegi di amministratore)
-#define AppName "CasaComune"
+#define AppName "Amministrabile"
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
@@ -12,7 +12,7 @@ DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=CasaComune_Setup
+OutputBaseFilename=Amministrabile_Setup
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible

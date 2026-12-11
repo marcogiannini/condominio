@@ -122,7 +122,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         tema::logo(ui.painter(), r);
         ui.add_space(8.0);
         ui.vertical(|ui| {
-            ui.label(RichText::new(if studio.trim().is_empty() { "CasaComune" } else { studio.trim() }).size(26.0).strong());
+            ui.label(RichText::new(if studio.trim().is_empty() { "Amministrabile" } else { studio.trim() }).size(26.0).strong());
             ui.label(RichText::new("Amministrazioni condominiali").size(17.0).color(pal().muto));
             ui.horizontal(|ui| {
                 if ui.link("Hai bisogno di aiuto?").clicked() {
