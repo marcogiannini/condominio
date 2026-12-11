@@ -207,32 +207,45 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
 
 /// Schede a bordo («Dati generali», «Struttura», …).
 pub fn schede(ui: &mut Ui, corrente: &mut usize, nomi: &[&str]) {
+    let p0 = pal();
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
         for (i, n) in nomi.iter().enumerate() {
-            let galley = ui.painter().layout_no_wrap(n.to_string(), FontId::proportional(13.0), pal().testo);
-            let dim = galley.size() + vec2(16.0, 8.0);
-            let (r, risp) = ui.allocate_exact_size(dim, Sense::click());
             let attiva = *corrente == i;
+            let colore = if attiva { p0.accento } else { p0.muto };
+            let galley = ui.painter().layout_no_wrap(n.to_string(), FontId::proportional(14.0), colore);
+            let dim = galley.size() + vec2(24.0, 14.0);
+            let (r, risp) = ui.allocate_exact_size(dim, Sense::click());
             let p = ui.painter();
-            let fondo = if attiva {
-                pal().pannello
-            } else if risp.hovered() {
-                pal().hover
-            } else {
-                pal().testata
-            };
-            p.rect_filled(r, 0.0, fondo);
-            p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, pal().bordo2));
-            if attiva {
-                p.line_segment([r.left_bottom() + vec2(1.0, 0.0), r.right_bottom() - vec2(1.0, 0.0)], Stroke::new(2.0_f32, pal().pannello));
+            if risp.hovered() && !attiva {
+                p.rect_filled(r.shrink2(vec2(0.0, 2.0)), 6.0, p0.hover);
             }
-            p.galley(r.min + vec2(8.0, 4.0), galley, pal().testo);
-            if risp.clicked() {
+            p.galley(r.min + vec2(12.0, 7.0), galley, colore);
+            if attiva {
+                p.rect_filled(egui::Rect::from_min_max(r.left_bottom() + vec2(6.0, -3.0), r.right_bottom() - vec2(6.0, 0.0)), 2.0, p0.arancio);
+            }
+            if risp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 *corrente = i;
             }
         }
     });
+    let y = ui.cursor().top();
+    ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0_f32, p0.bordo));
+    ui.add_space(6.0);
+}
+
+/// Riquadro (scheda) arrotondato per raggruppare i campi di un modulo.
+pub fn riquadro(ui: &mut Ui, f: impl FnOnce(&mut Ui)) {
+    let p = pal();
+    egui::Frame::none().fill(p.pannello).stroke(Stroke::new(1.0_f32, p.bordo)).rounding(egui::Rounding::same(12.0)).inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
+        f(ui);
+    });
+}
+
+/// Pulsante dell'azione principale di un modulo.
+pub fn primario(ui: &mut Ui, t: &str) -> bool {
+    let p = pal();
+    ui.add(egui::Button::new(RichText::new(t).strong().color(p.su_accento)).fill(p.accento).rounding(8.0).min_size(vec2(150.0, 30.0))).clicked()
 }
 
 /// Pulsante piatto della barra delle azioni: icona colorata + testo.

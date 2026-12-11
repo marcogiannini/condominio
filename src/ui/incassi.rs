@@ -154,6 +154,10 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 }
 
 fn registra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[(i64, String)], wallet: Cents) {
+    elenco::riquadro(ui, |ui| registra_corpo(c, st, ui, pers, conti, wallet));
+}
+
+fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[(i64, String)], wallet: Cents) {
     if conti.is_empty() {
         ui.colored_label(ARANCIO, "Aggiungi prima un conto corrente in «Conti e Movimenti».");
     }
@@ -313,7 +317,7 @@ fn registra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[(i64, 
     }
 
     ui.add_space(6.0);
-    if ui.button(RichText::new("Registra incasso").strong()).clicked() {
+    if elenco::primario(ui, "Registra incasso") {
         match data_iso(&st.data) {
             None => c.errore("Data non valida (GG/MM/AAAA)"),
             Some(d) => {

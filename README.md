@@ -47,6 +47,13 @@ cargo test                   # test del nucleo contabile e legale
 ```
 Richiede le librerie grafiche di sistema (X11 o Wayland, OpenGL), presenti in ogni desktop.
 
+### macOS
+```bash
+./packaging/build-macos.sh      # produce dist/CasaComune-macOS.dmg (Apple Silicon + Intel)
+```
+Il programma non è firmato con un certificato Apple: al primo avvio fai clic destro su CasaComune → *Apri* (oppure
+*Impostazioni di sistema → Privacy e sicurezza → Apri comunque*).
+
 ### Windows
 ```powershell
 cargo build --release           # target\release\condominio.exe
@@ -56,11 +63,12 @@ Il workflow `.github/workflows/release.yml` (avvio manuale da *Actions → Build
 * `CasaComune_Setup.exe` – installer per l'utente corrente (senza diritti di amministratore);
 * `CasaComune_Portatile.zip` – cartella autonoma: decomprimila ovunque (anche su chiavetta USB).
   La presenza di `portable.txt` accanto all'exe fa salvare i dati nella cartella `dati` vicina al programma;
-* l'AppImage Linux.
+* l'AppImage Linux e il disco `CasaComune-macOS.dmg` (macOS 11 o successivo).
 
 ## Dove sono i dati
 
 * Linux: `~/.local/share/condominio/`
+* macOS: `~/Library/Application Support/it.gestionale.condominio/`
 * Windows: `%APPDATA%\gestionale\condominio\data\`
 
 Contengono `condominio.db` e la cartella `archivio/` con i documenti. Backup dal menu *Impostazioni e Backup*

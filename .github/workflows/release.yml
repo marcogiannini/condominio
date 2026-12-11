@@ -58,8 +58,21 @@ jobs:
           name: linux
           path: CasaComune-x86_64.AppImage
 
+  macos:
+    needs: test
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: bash packaging/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/CasaComune-macOS.dmg
+
   release:
-    needs: [windows, appimage]
+    needs: [windows, appimage, macos]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     steps:
@@ -76,4 +89,4 @@ jobs:
           gh release delete ultima-versione --cleanup-tag --yes || true
           gh release create "$V" dist/* --target "$GITHUB_SHA" --latest \
             --title "CasaComune $V" \
-            --notes "Versione $CASACOMUNE_VERSIONE, compilata automaticamente dal commit $GITHUB_SHA. Setup.exe = installer Windows; Portatile.zip = versione portatile Windows; AppImage = Linux."
+            --notes "Versione $CASACOMUNE_VERSIONE, compilata automaticamente dal commit $GITHUB_SHA. Setup.exe = installer Windows; Portatile.zip = versione portatile Windows; AppImage = Linux; macOS.dmg = macOS (Apple Silicon e Intel)."

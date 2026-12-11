@@ -57,4 +57,5 @@ if __name__ == "__main__":
     big = icona()
     big.resize((256, 256), Image.LANCZOS).save(os.path.join(qui, "condominio.png"))
     big.save(os.path.join(qui, "condominio.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    big.resize((1024, 1024), Image.LANCZOS).save(os.path.join(qui, "condominio.icns"))
     print("icone create")
