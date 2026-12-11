@@ -25,7 +25,7 @@ consuntivo → conguaglio.
 | Pratiche | Interventi dei fornitori (anche da segnalazione guasto), sinistri assicurativi, pratiche legali con cronologia |
 | Comunicazioni | Bacheca, circolari, coda e-mail SMTP con registro degli invii, segnalazioni guasto con priorità e notifiche |
 | Documenti | Archivio con filtri e ricerca full-text |
-| Allegati | Ricevute di pagamento, fatture e F24 (PDF e immagini) allegati a fatture, incassi, versamenti F24 e movimenti: da file, trascinando o da scanner (WIA su Windows, SANE su Linux) |
+| Allegati | Ricevute di pagamento, fatture e F24 (PDF e immagini) allegati a fatture, incassi, versamenti F24 e movimenti: da file, trascinando o da scanner (WIA su Windows, SANE su Linux), con più pagine riunite in un unico PDF |
 | Conformità | Controlli Art. 1130, 1130-bis, 1135 c.c.; prescrizione quinquennale |
 
 Tutte le stampe (rendiconto in tre parti ex art. 1130-bis, preventivo con piano rate, bilanci individuali di tutti i condòmini, estratti conto, scadenzario, morosità, CU, verbali, situazione patrimoniale, avvisi di convocazione con delega, verbali di assemblea e registro dei verbali, solleciti, avvisi e bollettini postali)

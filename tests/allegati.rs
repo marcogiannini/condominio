@@ -53,3 +53,25 @@ fn rifiuta_file_non_validi() {
     assert!(db.aggiungi_allegato_bytes(cond, "fattura", 1, "sconosciuto", "a.pdf", &pdf(), "", "file").is_err());
     assert!(db.elenco_allegati(cond, "fattura", 1).unwrap().is_empty());
 }
+
+#[test]
+fn pagine_scansionate_in_un_solo_pdf() {
+    // due pagine PNG vere (generate al volo) -> un PDF a due pagine
+    let mut pagine = vec![];
+    for colore in [[200u8, 30, 30], [30, 30, 200]] {
+        let img = image::RgbImage::from_fn(60, 80, |_, _| image::Rgb(colore));
+        let mut v = std::io::Cursor::new(vec![]);
+        img.write_to(&mut v, image::ImageFormat::Png).unwrap();
+        pagine.push(v.into_inner());
+    }
+    let pdf = condominio::allegati::pdf_da_immagini(&pagine).unwrap();
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+    assert!(pdf.ends_with(b"%%EOF\n"));
+    let testo = String::from_utf8_lossy(&pdf);
+    assert_eq!(testo.matches("/Type /Page ").count(), 2);
+    assert!(testo.contains("/Count 2"));
+    assert_eq!(condominio::allegati::formato(&pdf), Some("pdf"));
+    assert!(condominio::allegati::pdf_da_immagini(&[]).is_err());
+    assert!(condominio::allegati::pdf_da_immagini(&[b"non un'immagine".to_vec()]).is_err());
+    std::fs::write(std::env::temp_dir().join("prova_scansione.pdf"), &pdf).unwrap();
+}

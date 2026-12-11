@@ -252,6 +252,55 @@ pub fn scansiona() -> Result<Scansione> {
     Ok(Scansione::Immagine(dati, format!("scansione_{}.png", chrono::Local::now().format("%Y%m%d_%H%M%S"))))
 }
 
+// ---------------------------------------------------------------- PDF da pagine scansionate
+
+/// Riunisce le pagine scansionate (PNG o JPEG) in un unico PDF A4: ogni pagina è ridimensionata
+/// per stare nel foglio, centrata, e compressa in JPEG.
+pub fn pdf_da_immagini(pagine: &[Vec<u8>]) -> Result<Vec<u8>> {
+    if pagine.is_empty() {
+        bail!("Nessuna pagina da inserire nel PDF");
+    }
+    const A4_L: f64 = 595.0;
+    const A4_H: f64 = 842.0;
+    const MARGINE: f64 = 10.0;
+    let mut out: Vec<u8> = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
+    let mut offset: Vec<usize> = vec![]; // posizione di ogni oggetto (numerati da 1)
+    let mut scrivi = |out: &mut Vec<u8>, contenuto: &[u8]| {
+        offset.push(out.len());
+        out.extend_from_slice(contenuto);
+    };
+    let n = pagine.len();
+    // oggetti: 1 catalogo, 2 elenco pagine, poi per ogni pagina: pagina, contenuto, immagine
+    scrivi(&mut out, b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    let figli: String = (0..n).map(|i| format!("{} 0 R", 3 + i * 3)).collect::<Vec<_>>().join(" ");
+    scrivi(&mut out, format!("2 0 obj\n<< /Type /Pages /Kids [{figli}] /Count {n} >>\nendobj\n").as_bytes());
+    for (i, dati) in pagine.iter().enumerate() {
+        let img = image::load_from_memory(dati).map_err(|e| anyhow!("Pagina {} non leggibile: {e}", i + 1))?.to_rgb8();
+        let (w, h) = (img.width(), img.height());
+        let mut jpg: Vec<u8> = vec![];
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 82).encode(img.as_raw(), w, h, image::ExtendedColorType::Rgb8).map_err(|e| anyhow!("Compressione non riuscita: {e}"))?;
+        let scala = ((A4_L - 2.0 * MARGINE) / w as f64).min((A4_H - 2.0 * MARGINE) / h as f64);
+        let (pw, ph) = (w as f64 * scala, h as f64 * scala);
+        let (x, y) = ((A4_L - pw) / 2.0, (A4_H - ph) / 2.0);
+        let (id_pag, id_cont, id_img) = (3 + i * 3, 4 + i * 3, 5 + i * 3);
+        scrivi(&mut out, format!("{id_pag} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {A4_L} {A4_H}] /Resources << /XObject << /Im0 {id_img} 0 R >> >> /Contents {id_cont} 0 R >>\nendobj\n").as_bytes());
+        let flusso = format!("q {pw:.2} 0 0 {ph:.2} {x:.2} {y:.2} cm /Im0 Do Q");
+        scrivi(&mut out, format!("{id_cont} 0 obj\n<< /Length {} >>\nstream\n{flusso}\nendstream\nendobj\n", flusso.len()).as_bytes());
+        let mut oggetto = format!("{id_img} 0 obj\n<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n", jpg.len()).into_bytes();
+        oggetto.extend_from_slice(&jpg);
+        oggetto.extend_from_slice(b"\nendstream\nendobj\n");
+        scrivi(&mut out, &oggetto);
+    }
+    let xref = out.len();
+    let totale = offset.len() + 1;
+    out.extend_from_slice(format!("xref\n0 {totale}\n0000000000 65535 f \n").as_bytes());
+    for o in &offset {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {totale} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    Ok(out)
+}
+
 #[cfg(test)]
 mod prove {
     use super::*;

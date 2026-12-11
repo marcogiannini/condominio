@@ -15,12 +15,17 @@ pub struct Stato {
     tipo: String,
     note: String,
     scan: Option<(Receiver<EsitoScan>, &'static str, i64, String)>,
+    /// Pagine già scansionate, in attesa di essere riunite in un PDF.
+    pagine: Vec<Vec<u8>>,
 }
 
 impl Stato {
     /// Apre il pannello per una registrazione (con il tipo di documento più probabile).
     pub fn apri(&mut self, entita: &'static str, id: i64, titolo: &str) {
         self.tipo = tipo_predefinito(entita).to_string();
+        if !matches!(&self.aperto, Some((e, i, _)) if *e == entita && *i == id) {
+            self.pagine.clear();
+        }
         self.aperto = Some((entita, id, titolo.to_string()));
     }
 }
@@ -71,15 +76,12 @@ pub fn pannello(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, ammessi: &[&str]) {
             Err(_) => finita = Some((Err("Scansione interrotta".to_string()), "", 0)),
         }
     }
-    if let Some((r, ent, id)) = finita {
+    if let Some((r, _, _)) = finita {
         st.scan = None;
         match r {
-            Ok(Scansione::Immagine(dati, nome)) => {
-                let tipo = if st.tipo.is_empty() { tipo_predefinito(ent).to_string() } else { st.tipo.clone() };
-                let r = c.db.aggiungi_allegato_bytes(c.cond, ent, id, &tipo, &nome, &dati, &st.note, "scanner");
-                if c.esito(r, "Scansione allegata").is_some() {
-                    st.note.clear();
-                }
+            Ok(Scansione::Immagine(dati, _)) => {
+                st.pagine.push(dati);
+                c.ok(&format!("Pagina {} acquisita: aggiungine un'altra oppure crea il PDF", st.pagine.len()));
             }
             Ok(Scansione::Annullata) => c.errore("Scansione annullata: nessuna immagine acquisita"),
             Err(e) => c.errore(&e),
@@ -94,6 +96,7 @@ pub fn pannello(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, ammessi: &[&str]) {
     let mut chiudi = false;
     let mut da_allegare: Vec<std::path::PathBuf> = vec![];
     let mut avvia_scan = false;
+    let mut crea_pdf = false;
     riquadro(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -149,13 +152,24 @@ pub fn pannello(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, ammessi: &[&str]) {
                 }
             }
             let scansione_in_corso = st.scan.is_some();
-            if ui.add_enabled(!scansione_in_corso, egui::Button::new(if scansione_in_corso { "Scansione in corso…" } else { "Scansiona da scanner" }).rounding(12.0).min_size(egui::vec2(0.0, 32.0))).on_hover_text("Acquisisce una pagina dallo scanner collegato").clicked() {
+            if ui.add_enabled(!scansione_in_corso, egui::Button::new(if scansione_in_corso { "Scansione in corso…" } else if st.pagine.is_empty() { "Scansiona da scanner" } else { "Scansiona un'altra pagina" }).rounding(12.0).min_size(egui::vec2(0.0, 32.0))).on_hover_text("Acquisisce una pagina dallo scanner collegato").clicked() {
                 avvia_scan = true;
             }
             if cfg!(target_os = "macos") && ui.button("Apri Cattura Immagine").clicked() {
                 let _ = std::process::Command::new("open").args(["-a", "Image Capture"]).spawn();
             }
         });
+        if !st.pagine.is_empty() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("📑 {} {} acquisite", st.pagine.len(), if st.pagine.len() == 1 { "pagina" } else { "pagine" })).strong());
+                if super::elenco::primario(ui, "Crea PDF e allega") {
+                    crea_pdf = true;
+                }
+                if ui.button("Scarta le pagine").clicked() {
+                    st.pagine.clear();
+                }
+            });
+        }
         ui.label(RichText::new("Puoi anche trascinare qui i file dal computer. Formati: PDF, JPG, PNG, TIFF, WebP, GIF, BMP (max 40 MB).").size(12.0).color(pal().muto));
     });
 
@@ -170,6 +184,15 @@ pub fn pannello(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, ammessi: &[&str]) {
         let tipo = if st.tipo.is_empty() { tipo_predefinito(ent).to_string() } else { st.tipo.clone() };
         let r = c.db.aggiungi_allegato_file(c.cond, ent, id, &tipo, &p, &st.note);
         if c.esito(r, "Allegato aggiunto").is_some() {
+            st.note.clear();
+        }
+    }
+    if crea_pdf {
+        let tipo = if st.tipo.is_empty() { tipo_predefinito(ent).to_string() } else { st.tipo.clone() };
+        let nome = format!("scansione_{}.pdf", chrono::Local::now().format("%Y%m%d_%H%M%S"));
+        let r = crate::allegati::pdf_da_immagini(&st.pagine).and_then(|pdf| c.db.aggiungi_allegato_bytes(c.cond, ent, id, &tipo, &nome, &pdf, &st.note, "scanner"));
+        if c.esito(r, "Scansione allegata come PDF").is_some() {
+            st.pagine.clear();
             st.note.clear();
         }
     }
