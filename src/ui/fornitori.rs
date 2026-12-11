@@ -18,6 +18,7 @@ pub struct Stato {
     tab_f: usize,
     nuovo: bool,
     cerca: String,
+    all: super::allegati::Stato,
 }
 
 impl Default for Stato {
@@ -38,6 +39,7 @@ impl Default for Stato {
             tab_f: 0,
             nuovo: false,
             cerca: String::new(),
+            all: Default::default(),
         }
     }
 }
@@ -271,8 +273,9 @@ fn fatture(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
         ui.label("Conto");
         scegli(ui, "ft_pag_cc", &mut st.pag_conto, conti, "");
     });
-    egui::Grid::new("t_fatt").striped(true).num_columns(9).show(ui, |ui| {
-        for h in ["Data", "Fornitore", "N.", "Imponibile", "IVA", "Ritenuta", "Netto", "Stato", "Azioni"] {
+    let cont_all = c.db.conta_allegati(c.cond, "fattura").unwrap_or_default();
+    egui::Grid::new("t_fatt").striped(true).num_columns(10).show(ui, |ui| {
+        for h in ["Data", "Fornitore", "N.", "Imponibile", "IVA", "Ritenuta", "Netto", "Stato", "Allegati", "Azioni"] {
             ui.strong(h);
         }
         ui.end_row();
@@ -290,6 +293,7 @@ fn fatture(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
                 _ => ARANCIO,
             };
             ui.colored_label(col, if f.versata { "pagata, ritenuta versata".to_string() } else { f.stato.replace('_', " ") });
+            super::allegati::pulsante(ui, &mut st.all, &cont_all, "fattura", f.id, &format!("Fattura {} di {}", f.numero, f.fornitore));
             ui.horizontal(|ui| match f.stato.as_str() {
                 "da_pagare" => {
                     if mini(ui, "Paga") {
@@ -314,6 +318,7 @@ fn fatture(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
             ui.end_row();
         }
     });
+    super::allegati::pannello(c, &mut st.all, ui, &["fattura"]);
 }
 
 fn ritenute(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
@@ -347,7 +352,9 @@ fn ritenute(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
                 match (data_iso(&st.pag_data), st.pag_conto) {
                     (Some(d), Some(cc)) => {
                         let r = c.db.versa_ritenute(c.cond, g, &d, cc);
-                        c.esito(r, "Versamento registrato");
+                        if let Some(vid) = c.esito(r, "Versamento registrato – puoi allegare la quietanza F24") {
+                            st.all.apri("f24", vid, &format!("Versamento F24 cod. {} del {}", g.codice_tributo, data_it(&d)));
+                        }
                     }
                     _ => c.errore("Indica data valida e conto corrente"),
                 }
@@ -355,6 +362,26 @@ fn ritenute(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
             ui.end_row();
         }
     });
+    let versati = c.db.elenco_versamenti_f24(c.cond).unwrap_or_default();
+    if !versati.is_empty() {
+        ui.add_space(10.0);
+        ui.label(RichText::new("Versamenti F24 registrati").strong());
+        let cont_f24 = c.db.conta_allegati(c.cond, "f24").unwrap_or_default();
+        egui::Grid::new("t_f24").striped(true).num_columns(4).show(ui, |ui| {
+            for h in ["Data", "Codice tributo", "Importo", "Quietanza / allegati"] {
+                ui.strong(h);
+            }
+            ui.end_row();
+            for (id, data, codice, importo) in &versati {
+                ui.label(data_it(data));
+                ui.label(codice);
+                ui.label(format_eur(*importo));
+                super::allegati::pulsante(ui, &mut st.all, &cont_f24, "f24", *id, &format!("Versamento F24 cod. {} del {}", codice, data_it(data)));
+                ui.end_row();
+            }
+        });
+    }
+    super::allegati::pannello(c, &mut st.all, ui, &["f24"]);
 }
 
 #[allow(dead_code)]

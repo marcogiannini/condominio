@@ -4,6 +4,7 @@ use crate::movimenti::{nome_origine, Movimento};
 
 pub struct Stato {
     tab: usize,
+    all: super::allegati::Stato,
     cc_nome: String,
     cc_iban: String,
     g_da: Option<i64>,
@@ -50,6 +51,7 @@ impl Default for Stato {
             m_voce: None,
             cache: Cache::default(),
             sel: None,
+            all: Default::default(),
             nuovo: false,
             cerca: String::new(),
         }
@@ -195,6 +197,12 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 None => c.errore("Seleziona un movimento"),
             }
         }
+        if azione(ui, "📎", BLU, "Allegati") {
+            match scelto {
+                Some(m) => st.all.apri("movimento", m.id, &format!("Movimento del {} – {}", data_it(&m.data), m.descrizione)),
+                None => c.errore("Seleziona un movimento a cui allegare ricevute o documenti"),
+            }
+        }
         if azione(ui, "📗", VERDE_ICONA, "Excel") {
             esporta_csv(c, "movimenti", &COLONNE_MOV, &righe);
         }
@@ -271,6 +279,7 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     if let Some(i) = esito.clic {
         st.sel = Some(i);
     }
+    super::allegati::pannello(c, &mut st.all, ui, &["movimento"]);
 }
 
 #[allow(dead_code)]

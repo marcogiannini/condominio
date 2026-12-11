@@ -1,6 +1,7 @@
 //! Gestionale condominiale: nucleo logico (database, contabilità, regole di legge).
 
 pub mod aggiorna;
+pub mod allegati;
 pub mod anagrafica;
 pub mod assemblee;
 pub mod attribuzione;

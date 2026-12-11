@@ -12,6 +12,7 @@ pub struct Stato {
     nuovo_file: Option<PathBuf>,
     modifica: Option<(i64, String, String, String)>,
     cache: Cache<Vec<Documento>>,
+    filtro_all: String,
 }
 
 impl Default for Stato {
@@ -26,6 +27,7 @@ impl Default for Stato {
             nuovo_file: None,
             modifica: None,
             cache: Cache::default(),
+            filtro_all: String::new(),
         }
     }
 }
@@ -138,6 +140,55 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 }
                 if mini(ui, "Elimina") {
                     c.chiedi(&format!("Eliminare il documento «{}»?", d.titolo), Azione::EliminaDocumento(d.id));
+                }
+            });
+            ui.end_row();
+        }
+    });
+
+    ui.add_space(12.0);
+    ui.separator();
+    ui.label(RichText::new("📎 Allegati contabili (ricevute di pagamento, fatture, F24)").strong().size(15.0));
+    ui.label(RichText::new("Si aggiungono dalle schermate Fatture, Ritenute (F24), Versamenti rate e Movimenti con il pulsante 📎, da file o da scanner.").small().color(pal().muto));
+    ui.horizontal(|ui| {
+        ui.label("Tipo");
+        egui::ComboBox::from_id_salt("all_filtro").selected_text(if st.filtro_all.is_empty() { "Tutti".to_string() } else { st.filtro_all.clone() }).show_ui(ui, |ui| {
+            if ui.selectable_label(st.filtro_all.is_empty(), "Tutti").clicked() {
+                st.filtro_all.clear();
+            }
+            for t in crate::allegati::TIPI_ALLEGATO {
+                if ui.selectable_label(st.filtro_all == t, t).clicked() {
+                    st.filtro_all = t.to_string();
+                }
+            }
+        });
+    });
+    let tipo_all = if st.filtro_all.is_empty() { None } else { Some(st.filtro_all.as_str()) };
+    let allegati = c.db.tutti_allegati(c.cond, tipo_all).unwrap_or_default();
+    if allegati.is_empty() {
+        ui.label("Nessun allegato.");
+    }
+    egui::Grid::new("t_allegati").striped(true).num_columns(6).show(ui, |ui| {
+        if !allegati.is_empty() {
+            for h in ["Inserito", "Tipo", "File", "Collegato a", "Dim.", ""] {
+                ui.strong(h);
+            }
+            ui.end_row();
+        }
+        for a in &allegati {
+            ui.label(&a.creato_il);
+            ui.label(&a.tipo);
+            ui.label(&a.nome_file);
+            ui.label(c.db.descrivi_collegamento(a));
+            ui.label(crate::allegati::dimensione_leggibile(a.dimensione));
+            ui.horizontal(|ui| {
+                if mini(ui, "Apri") {
+                    if let Err(e) = opener::open(&a.percorso) {
+                        c.errore(&format!("Impossibile aprire il file: {e}"));
+                    }
+                }
+                if mini(ui, "Elimina") {
+                    c.chiedi(&format!("Eliminare l'allegato «{}»?", a.nome_file), Azione::EliminaAllegato(a.id));
                 }
             });
             ui.end_row();

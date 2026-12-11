@@ -6,6 +6,7 @@ use crate::Db;
 use eframe::egui::{self, Color32, RichText, Ui};
 
 mod agenda;
+mod allegati;
 mod aggiornamento;
 mod assemblee;
 mod bacheca;
@@ -66,6 +67,7 @@ pub enum Azione {
     StornaFattura(i64),
     StornaPagamentoFattura(i64),
     EliminaDocumento(i64),
+    EliminaAllegato(i64),
     EliminaTicket(i64),
     EliminaComunicazione(i64),
     EliminaPianoBozza(i64),
@@ -420,6 +422,7 @@ impl App {
             StornaFattura(id) => db.storna_fattura(id, &oggi).map(|_| "Fattura stornata"),
             StornaPagamentoFattura(id) => db.storna_pagamento_fattura(id, &oggi).map(|_| "Pagamento stornato"),
             EliminaDocumento(id) => db.elimina_documento(id).map(|_| "Documento eliminato"),
+            EliminaAllegato(id) => db.elimina_allegato(id).map(|_| "Allegato eliminato"),
             EliminaTicket(id) => db.elimina_ticket(id).map(|_| "Segnalazione eliminata"),
             EliminaComunicazione(id) => db.elimina_comunicazione(id).map(|_| "Comunicazione eliminata"),
             EliminaPianoBozza(id) => db.elimina_piano_bozza(id).map(|_| "Piano eliminato"),

@@ -14,6 +14,7 @@ pub struct Stato {
     per_rata: HashMap<i64, String>,
     tab: usize,
     cache_estratto: Cache<Vec<MovEstratto>>,
+    all: super::allegati::Stato,
     unita: Option<i64>,
     piano: Option<i64>,
     ordine: Ordine,
@@ -46,6 +47,7 @@ impl Default for Stato {
             per_rata: HashMap::new(),
             tab: 0,
             cache_estratto: Cache::default(),
+            all: Default::default(),
             unita: None,
             piano: None,
             ordine: Ordine::default(),
@@ -134,7 +136,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.separator();
     match st.tab {
         0 => registra(c, st, ui, pers, &conti, sit.salvadanaio),
-        1 => storico(c, ui, pers),
+        1 => storico(c, st, ui, pers),
         2 => estratto(c, st, ui, pers, &nome),
         _ => {
             egui::Grid::new("t_wallet").striped(true).num_columns(3).show(ui, |ui| {
@@ -348,9 +350,10 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
     }
 }
 
-fn storico(c: &mut Ctx, ui: &mut Ui, pers: i64) {
-    egui::Grid::new("t_storico").striped(true).num_columns(10).show(ui, |ui| {
-        for h in ["Data", "Metodo", "Versato", "Da Salvadanaio", "Capitale", "Spese e interessi", "Eccedenza", "Stato", "", ""] {
+fn storico(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64) {
+    let cont_all = c.db.conta_allegati(c.cond, "incasso").unwrap_or_default();
+    egui::Grid::new("t_storico").striped(true).num_columns(11).show(ui, |ui| {
+        for h in ["Data", "Metodo", "Versato", "Da Salvadanaio", "Capitale", "Spese e interessi", "Eccedenza", "Stato", "Allegati", "", ""] {
             ui.strong(h);
         }
         ui.end_row();
@@ -363,6 +366,7 @@ fn storico(c: &mut Ctx, ui: &mut Ui, pers: i64) {
             ui.label(format_eur(i.accessori));
             ui.label(format_eur(i.eccedenza));
             ui.colored_label(if i.stato == "valido" { VERDE } else { ROSSO }, &i.stato);
+            super::allegati::pulsante(ui, &mut st.all, &cont_all, "incasso", i.id, &format!("Incasso del {} di {}", data_it(&i.data), format_eur(i.importo)));
             if mini(ui, "Ricevuta") {
                 match c.db.html_ricevuta_incasso(i.id) {
                     Ok(h) => apri_html(c, "ricevuta", &h),
@@ -375,6 +379,7 @@ fn storico(c: &mut Ctx, ui: &mut Ui, pers: i64) {
             ui.end_row();
         }
     });
+    super::allegati::pannello(c, &mut st.all, ui, &["incasso"]);
 }
 
 fn estratto(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, nome: &str) {
