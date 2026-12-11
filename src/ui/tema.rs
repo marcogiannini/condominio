@@ -153,8 +153,8 @@ pub fn applica(ctx: &egui::Context, scuro: bool) {
     ctx.set_visuals(v);
     let mut style = (*ctx.style()).clone();
     use egui::{FontFamily, FontId, TextStyle};
-    style.text_styles.insert(TextStyle::Body, FontId::new(13.5, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Button, FontId::new(13.5, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Body, FontId::new(14.0, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Button, FontId::new(14.0, FontFamily::Proportional));
     style.text_styles.insert(TextStyle::Small, FontId::new(12.0, FontFamily::Proportional));
     style.text_styles.insert(TextStyle::Heading, FontId::new(19.0, FontFamily::Proportional));
     style.text_styles.insert(TextStyle::Monospace, FontId::new(12.5, FontFamily::Monospace));
@@ -193,3 +193,16 @@ pub fn logo(pt: &egui::Painter, r: egui::Rect) {
     pt.rect_filled(rect(0.455, base - 0.10, 0.535, base), 1.0, p.arancio);
     pt.rect_filled(rect(0.11, base, 0.89, base + 0.028), 1.0, p.arancio);
 }
+
+/// Carattere dell'interfaccia: Inter (licenza OFL), molto più leggibile e nitido del carattere
+/// predefinito di egui. Quelli predefiniti restano come ripiego per simboli ed emoji.
+pub fn installa_caratteri(ctx: &egui::Context) {
+    let mut fd = egui::FontDefinitions::default();
+    fd.font_data.insert("inter".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/Inter-Regular.otf")));
+    fd.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "inter".into());
+    ctx.set_fonts(fd);
+}
+
+/// Fattore di ingrandimento dei caratteri e dell'interfaccia (0,8 – 2,0), salvato nelle impostazioni.
+pub const ZOOM_MIN: f32 = 0.8;
+pub const ZOOM_MAX: f32 = 2.0;

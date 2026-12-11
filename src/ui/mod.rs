@@ -354,16 +354,21 @@ pub struct App {
     nuovo_cond: Option<Condominio>,
     scuro: bool,
     agg: aggiornamento::Agg,
+    zoom_salvato: f32,
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, db: Db) -> Self {
         let scuro = db.leggi_imp("tema") == "scuro";
+        tema::installa_caratteri(&cc.egui_ctx);
+        let zoom = db.leggi_imp("zoom").parse::<f32>().unwrap_or(1.0).clamp(tema::ZOOM_MIN, tema::ZOOM_MAX);
+        cc.egui_ctx.set_zoom_factor(zoom);
         tema::applica(&cc.egui_ctx, scuro);
         let condomini = db.elenco_condomini().unwrap_or_default();
         let cond = condomini.first().map(|c| c.id);
         let mut app = App {
             agg: aggiornamento::Agg::nuovo(),
+            zoom_salvato: zoom,
             db,
             condomini,
             cond,
@@ -944,6 +949,12 @@ fn a_pannelli(s: Sezione, tab: Option<usize>) -> bool {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Ctrl +/− (o il cursore in Impostazioni) cambiano lo zoom: lo ricordiamo per la prossima volta.
+        let z = ctx.zoom_factor().clamp(tema::ZOOM_MIN, tema::ZOOM_MAX);
+        if (z - self.zoom_salvato).abs() > 0.001 {
+            self.zoom_salvato = z;
+            let _ = self.db.imposta("zoom", &format!("{z:.2}"));
+        }
         if self.rev != self.rev_condomini {
             self.ricarica_condomini();
             self.rev_condomini = self.rev;

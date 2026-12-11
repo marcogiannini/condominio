@@ -13,6 +13,22 @@ pub struct Stato {
 pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     titolo(ui, "Impostazioni e Backup");
 
+    ui.label(RichText::new("Dimensione dei caratteri").strong());
+    ui.horizontal(|ui| {
+        let mut z = ui.ctx().zoom_factor();
+        let prima = z;
+        ui.label("Zoom dell'interfaccia");
+        ui.add(egui::Slider::new(&mut z, tema::ZOOM_MIN..=tema::ZOOM_MAX).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)).custom_parser(|t| t.trim().trim_end_matches('%').parse::<f64>().ok().map(|v| v / 100.0)));
+        if (z - prima).abs() > 0.001 {
+            ui.ctx().set_zoom_factor(z);
+        }
+        if ui.button("100%").clicked() {
+            ui.ctx().set_zoom_factor(1.0);
+        }
+    });
+    ui.label(RichText::new("Puoi anche usare Ctrl + e Ctrl − (Cmd su Mac). Il valore viene ricordato.").small());
+    ui.separator();
+
     ui.label(RichText::new("Studio / amministratore").strong());
     let studio = st.studio.get_or_insert_with(|| c.db.leggi_imp("studio"));
     ui.horizontal(|ui| {
