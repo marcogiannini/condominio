@@ -92,7 +92,14 @@ jobs:
           # Novità = titoli dei commit dalla release precedente (mostrati nel programma prima di aggiornare)
           PREV=$(gh api "repos/$GH_REPO/releases/latest" --jq .target_commitish 2>/dev/null || true)
           if [ -n "$PREV" ] && git cat-file -e "$PREV^{commit}" 2>/dev/null; then RANGE="$PREV..$GITHUB_SHA"; else RANGE="-n 8 $GITHUB_SHA"; fi
-          { echo "Novità"; git log $RANGE --no-merges --pretty='- %s'; } > note.md
+          # titolo del commit + righe del corpo (senza le righe di attribuzione) come voci rientrate
+          {
+            echo "Novità"
+            for H in $(git log $RANGE --no-merges --pretty='%H'); do
+              echo "- $(git log -1 --pretty='%s' $H)"
+              git log -1 --pretty='%b' $H | grep -vE '^(Co-Authored-By|Claude-Session|Signed-off-by):' | sed -e '/^[[:space:]]*$/d' -e 's/^[[:space:]]*[-*][[:space:]]*//' -e 's/^/  - /'
+            done
+          } > note.md
           echo "" >> note.md
           echo "Setup.exe = installer Windows; Portatile.zip = versione portatile Windows; AppImage = Linux; macOS.dmg = macOS (Apple Silicon e Intel)." >> note.md
           gh release delete ultima-versione --cleanup-tag --yes || true

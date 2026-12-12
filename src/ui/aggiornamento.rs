@@ -115,13 +115,15 @@ impl Agg {
                     let mut visto = false;
                     for riga in v.note.lines() {
                         let r = riga.trim();
+                        let rientro = (riga.len() - riga.trim_start().len()) as f32 * 6.0;
                         if r.is_empty() || r.starts_with("Versione ") || r == "Novità" || r.starts_with("Setup.exe") {
                             continue;
                         }
                         visto = true;
                         if let Some(t) = r.strip_prefix("- ").or_else(|| r.strip_prefix("* ")) {
                             ui.horizontal_wrapped(|ui| {
-                                ui.label(RichText::new("•").color(p.arancio));
+                                ui.add_space(rientro);
+                                ui.label(RichText::new(if rientro > 0.0 { "–" } else { "•" }).color(p.arancio));
                                 ui.label(t);
                             });
                         } else {
