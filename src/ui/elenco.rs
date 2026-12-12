@@ -4,8 +4,11 @@
 use super::*;
 use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke};
 
-pub const ALTEZZA: f32 = 21.0;
-const ALTEZZA_TESTATA: f32 = 22.0;
+pub const ALTEZZA: f32 = 27.0;
+const ALTEZZA_TESTATA: f32 = 29.0;
+const CORPO: f32 = 14.0;
+/// Larghezza massima a cui una colonna può allargarsi per far stare il suo contenuto.
+const LARG_MAX_AUTO: f32 = 340.0;
 
 #[derive(Clone)]
 pub struct Col {
@@ -99,12 +102,44 @@ pub struct Esito {
     pub doppio: Option<usize>,
 }
 
-fn testo(p: &egui::Painter, pos: egui::Pos2, al: Align2, t: &str, colore: Color32, forte: bool) {
-    let f = FontId::proportional(13.0);
-    p.text(pos, al, t, f.clone(), colore);
+fn font(forte: bool) -> FontId {
     if forte {
-        p.text(pos + vec2(0.6, 0.0), al, t, f, colore);
+        FontId::new(CORPO, super::tema::grassetto_famiglia())
+    } else {
+        FontId::proportional(CORPO)
     }
+}
+
+/// Testo numerico (importi, percentuali, date…): le cifre hanno tutte la stessa larghezza, così le colonne
+/// di importi restano incolonnate cifra per cifra.
+fn solo_numeri(t: &str) -> bool {
+    !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || " .,-+−€%/:".contains(c))
+}
+
+fn testo(p: &egui::Painter, pos: egui::Pos2, al: Align2, t: &str, colore: Color32, forte: bool) {
+    let f = font(forte);
+    if al == Align2::RIGHT_CENTER && solo_numeri(t) {
+        let avanzi: Vec<f32> = p.fonts(|fo| {
+            let lc = ('0'..='9').map(|c| fo.glyph_width(&f, c)).fold(0.0_f32, f32::max);
+            t.chars().map(|c| if c.is_ascii_digit() { lc } else { fo.glyph_width(&f, c) }).collect()
+        });
+        let mut x = pos.x;
+        for (c, a) in t.chars().rev().zip(avanzi.iter().rev()) {
+            x -= a;
+            if c != ' ' {
+                // la cifra più stretta (es. «1») va centrata nella sua cella
+                let w_vera = p.fonts(|fo| fo.glyph_width(&f, c));
+                p.text(pos2(x + (a - w_vera) / 2.0, pos.y), Align2::LEFT_CENTER, c.to_string(), f.clone(), colore);
+            }
+        }
+        return;
+    }
+    p.text(pos, al, t, f, colore);
+}
+
+/// Larghezza che serve al testo.
+fn larghezza_testo(ui: &Ui, t: &str, forte: bool) -> f32 {
+    ui.fonts(|f| f.layout_no_wrap(t.to_string(), font(forte), Color32::WHITE).size().x)
 }
 
 /// Elenco a righe con testata, scorrimento verticale (e orizzontale se serve) e riga di totale opzionale.
@@ -114,7 +149,21 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
     let fisse: f32 = cols.iter().map(|c| c.larg).sum();
     let n_flex = cols.iter().filter(|c| c.larg <= 0.0).count();
     let flex_w = if n_flex > 0 { ((larg_disp - fisse - 2.0) / n_flex as f32).max(110.0) } else { 0.0 };
-    let larghezze: Vec<f32> = cols.iter().map(|c| if c.larg > 0.0 { c.larg } else { flex_w }).collect();
+    // Le colonne con larghezza fissa si allargano (fino a un massimo) se il loro contenuto non ci sta.
+    let larghezze: Vec<f32> = cols
+        .iter()
+        .enumerate()
+        .map(|(k, c)| {
+            let base = if c.larg <= 0.0 { flex_w } else { c.larg };
+            let mut w = base.max(larghezza_testo(ui, &c.titolo, true) + 14.0);
+            for riga in righe.iter().take(150) {
+                if let Some(cl) = riga.celle.get(k) {
+                    w = w.max(larghezza_testo(ui, &cl.t, cl.forte || riga.forte) + 14.0 + if k == 0 { riga.rientro } else { 0.0 });
+                }
+            }
+            w.min(base.max(LARG_MAX_AUTO))
+        })
+        .collect();
     let tot_w: f32 = larghezze.iter().sum::<f32>().max(larg_disp - 2.0);
     let altezza_piede = if piede.is_some() { ALTEZZA + 2.0 } else { 0.0 };
     let alt_corpo = (ui.available_height() - ALTEZZA_TESTATA - altezza_piede - 16.0).max(60.0);
@@ -131,9 +180,9 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
             let cella = Rect::from_min_size(pos2(x, r.top()), vec2(*w, ALTEZZA_TESTATA));
             let pc = p.with_clip_rect(cella.intersect(ui.clip_rect()));
             if c.dx {
-                testo(&pc, pos2(cella.right() - 4.0, cella.center().y), Align2::RIGHT_CENTER, &c.titolo, pal().testo, false);
+                testo(&pc, pos2(cella.right() - 4.0, cella.center().y), Align2::RIGHT_CENTER, &c.titolo, pal().testo, true);
             } else {
-                testo(&pc, pos2(cella.left() + 4.0, cella.center().y), Align2::LEFT_CENTER, &c.titolo, pal().testo, false);
+                testo(&pc, pos2(cella.left() + 4.0, cella.center().y), Align2::LEFT_CENTER, &c.titolo, pal().testo, true);
             }
             p.line_segment([cella.right_top() + vec2(0.0, 3.0), cella.right_bottom() - vec2(0.0, 3.0)], Stroke::new(1.0_f32, pal().bordo));
             x += *w;
@@ -150,6 +199,8 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
                     s
                 } else if risp.hovered() {
                     pal().hover
+                } else if i % 2 == 1 {
+                    pal().pannello.lerp_to_gamma(pal().testata, 0.55)
                 } else {
                     pal().pannello
                 };

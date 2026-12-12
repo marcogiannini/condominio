@@ -60,7 +60,7 @@ const CHIARO: Pal = Pal {
     bordo: c(0xE3, 0xE7, 0xF3),
     bordo2: c(0xC9, 0xD0, 0xE6),
     testo: c(0x1B, 0x21, 0x40),
-    muto: c(0x5B, 0x64, 0x78),
+    muto: c(0x47, 0x50, 0x66),
     accento: c(0x4F, 0x46, 0xE5),
     su_accento: c(0xFF, 0xFF, 0xFF),
     sel_bg: c(0xE0, 0xE7, 0xFF),
@@ -90,7 +90,7 @@ const SCURO_PAL: Pal = Pal {
     bordo: c(0x2A, 0x30, 0x50),
     bordo2: c(0x3B, 0x43, 0x70),
     testo: c(0xE8, 0xEA, 0xF6),
-    muto: c(0xA3, 0xAB, 0xC7),
+    muto: c(0xB8, 0xBF, 0xD9),
     accento: c(0x8B, 0x93, 0xFF),
     su_accento: c(0x0F, 0x12, 0x20),
     sel_bg: c(0x2A, 0x31, 0x66),
@@ -153,14 +153,14 @@ pub fn applica(ctx: &egui::Context, scuro: bool) {
     ctx.set_visuals(v);
     let mut style = (*ctx.style()).clone();
     use egui::{FontFamily, FontId, TextStyle};
-    style.text_styles.insert(TextStyle::Body, FontId::new(14.0, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Button, FontId::new(14.0, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Small, FontId::new(12.0, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Heading, FontId::new(19.0, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Body, FontId::new(14.5, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Button, FontId::new(14.5, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Small, FontId::new(13.0, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Heading, FontId::new(20.0, FontFamily::Proportional));
     style.text_styles.insert(TextStyle::Monospace, FontId::new(12.5, FontFamily::Monospace));
     style.spacing.item_spacing = egui::vec2(6.0, 5.0);
     style.spacing.button_padding = egui::vec2(10.0, 4.0);
-    style.spacing.interact_size.y = 24.0;
+    style.spacing.interact_size.y = 26.0;
     ctx.set_style(style);
 }
 

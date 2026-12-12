@@ -22,8 +22,10 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         if (z - prima).abs() > 0.001 {
             ui.ctx().set_zoom_factor(z);
         }
-        if ui.button("100%").clicked() {
-            ui.ctx().set_zoom_factor(1.0);
+        for (nome, v) in [("Normale", 1.0), ("Grande", 1.15), ("Molto grande", 1.3)] {
+            if ui.selectable_label((ui.ctx().zoom_factor() - v).abs() < 0.01, nome).clicked() {
+                ui.ctx().set_zoom_factor(v);
+            }
         }
     });
     ui.label(RichText::new("Puoi anche usare Ctrl + e Ctrl − (Cmd su Mac). Il valore viene ricordato.").small());
