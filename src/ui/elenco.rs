@@ -6,7 +6,7 @@ use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke};
 
 pub const ALTEZZA: f32 = 27.0;
 const ALTEZZA_TESTATA: f32 = 29.0;
-const CORPO: f32 = 14.0;
+const CORPO: f32 = 15.0;
 /// Larghezza massima a cui una colonna può allargarsi per far stare il suo contenuto.
 const LARG_MAX_AUTO: f32 = 340.0;
 

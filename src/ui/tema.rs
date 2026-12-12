@@ -153,10 +153,10 @@ pub fn applica(ctx: &egui::Context, scuro: bool) {
     ctx.set_visuals(v);
     let mut style = (*ctx.style()).clone();
     use egui::{FontFamily, FontId, TextStyle};
-    style.text_styles.insert(TextStyle::Body, FontId::new(14.5, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Button, FontId::new(14.5, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Small, FontId::new(13.0, FontFamily::Proportional));
-    style.text_styles.insert(TextStyle::Heading, FontId::new(20.0, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Body, FontId::new(15.5, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Button, FontId::new(15.5, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Small, FontId::new(14.0, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Heading, FontId::new(21.5, FontFamily::Proportional));
     style.text_styles.insert(TextStyle::Monospace, FontId::new(12.5, FontFamily::Monospace));
     style.spacing.item_spacing = egui::vec2(6.0, 5.0);
     style.spacing.button_padding = egui::vec2(10.0, 4.0);
@@ -194,16 +194,16 @@ pub fn logo(pt: &egui::Painter, r: egui::Rect) {
     pt.rect_filled(rect(0.11, base, 0.89, base + 0.028), 1.0, p.arancio);
 }
 
-/// Carattere dell'interfaccia: Inter (licenza OFL), molto più leggibile e nitido del carattere
-/// predefinito di egui. Quelli predefiniti restano come ripiego per simboli ed emoji.
+/// Carattere dell'interfaccia: Source Sans 3 (Adobe, licenza OFL), progettato per la lettura a schermo.
+/// Molto più leggibile del carattere predefinito di egui. Quelli predefiniti restano come ripiego per simboli ed emoji.
 pub fn installa_caratteri(ctx: &egui::Context) {
     let mut fd = egui::FontDefinitions::default();
-    fd.font_data.insert("inter".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/Inter-Regular.otf")));
-    fd.font_data.insert("inter-bold".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/Inter-Bold.otf")));
-    fd.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "inter".into());
-    // Famiglia «grassetto»: Inter Bold vero (con i caratteri predefiniti come ripiego per simboli ed emoji).
-    let mut grassetto = vec!["inter-bold".to_string()];
-    grassetto.extend(fd.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default().into_iter().filter(|n| n != "inter"));
+    fd.font_data.insert("source".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/SourceSans3-Regular.ttf")));
+    fd.font_data.insert("source-bold".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/SourceSans3-Bold.ttf")));
+    fd.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "source".into());
+    // Famiglia «grassetto»: Source Sans 3 Bold vero (con i caratteri predefiniti come ripiego per simboli ed emoji).
+    let mut grassetto = vec!["source-bold".to_string()];
+    grassetto.extend(fd.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default().into_iter().filter(|n| n != "source"));
     fd.families.insert(grassetto_famiglia(), grassetto);
     ctx.set_fonts(fd);
 }
@@ -212,7 +212,7 @@ pub fn installa_caratteri(ctx: &egui::Context) {
 pub const ZOOM_MIN: f32 = 0.8;
 pub const ZOOM_MAX: f32 = 2.0;
 
-/// Famiglia di caratteri con il grassetto vero di Inter.
+/// Famiglia di caratteri con il grassetto vero di Source Sans 3.
 pub fn grassetto_famiglia() -> egui::FontFamily {
     egui::FontFamily::Name("grassetto".into())
 }
