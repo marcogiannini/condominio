@@ -1119,6 +1119,7 @@ mod prova {
             Sezione::Conformita, Sezione::Impostazioni, Sezione::Scheda, Sezione::Scelta,
         ];
         let ctx = egui::Context::default();
+        tema::installa_caratteri(&ctx);
         tema::applica(&ctx, true);
         let ass = db.elenco_assemblee(cond).unwrap()[0].id;
         let persona = db.persone_del_condominio(cond).unwrap()[1].id;
