@@ -437,3 +437,27 @@ fn ritenuta_indicata_a_mano_sulla_fattura() {
     let n2 = NuovaFattura { numero: "R2".into(), ..n };
     assert!(s.db.registra_fattura_con_ritenuta(&n2, Some(60_000)).is_err());
 }
+
+#[test]
+fn calcolo_fattura_con_ritenuta() {
+    use condominio::fornitori::{calcola_fattura, BaseCalcolo::*};
+    // totale documento 36,00 con IVA 22% e ritenuta 20%: ritenuta 5,90, netto 30,10
+    let r = calcola_fattura(Totale, 3600, 22.0, 20.0, 0, 0, false);
+    assert_eq!((r.imponibile, r.iva, r.ritenuta, r.netto), (2951, 649, 590, 3010));
+    // partendo dal netto da pagare si risale allo stesso totale
+    let n = calcola_fattura(Netto, 3010, 22.0, 20.0, 0, 0, false);
+    assert_eq!((n.totale, n.ritenuta, n.netto), (3600, 590, 3010));
+    // regime agevolato: niente IVA e niente ritenuta
+    let a = calcola_fattura(Totale, 5000, 22.0, 20.0, 0, 0, true);
+    assert_eq!((a.imponibile, a.iva, a.ritenuta, a.netto), (5000, 0, 0, 5000));
+    // cassa professionale (4%) esclusa dalla base della ritenuta: (100 + 4) + IVA = 126,88
+    let c = calcola_fattura(Totale, 12688, 22.0, 20.0, 400, 0, false);
+    assert_eq!((c.imponibile, c.base_ritenuta, c.ritenuta, c.netto), (10400, 10000, 2000, 10688));
+    // spese anticipate: fuori IVA e fuori ritenuta
+    let e = calcola_fattura(Totale, 12200 + 1000, 22.0, 20.0, 0, 1000, false);
+    assert_eq!((e.imponibile, e.iva, e.ritenuta), (10000, 2200, 2000));
+    // il netto coincide sempre con quello richiesto
+    for netto in [1000, 12345, 99999] {
+        assert_eq!(calcola_fattura(Netto, netto, 22.0, 4.0, 0, 0, false).netto, netto);
+    }
+}

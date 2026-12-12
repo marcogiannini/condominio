@@ -81,6 +81,59 @@ pub fn calcola_ritenuta(regime: &str, imponibile: Cents) -> Cents {
     }
 }
 
+/// Da quale importo parte il calcolo della fattura.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BaseCalcolo {
+    /// L'importo indicato è quello che si paga al fornitore (al netto della ritenuta).
+    Netto,
+    /// L'importo indicato è il totale del documento (ritenuta compresa).
+    Totale,
+}
+
+/// Risultato del calcolo di una fattura con ritenuta d'acconto.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CalcoloFattura {
+    pub totale: Cents,
+    pub imponibile: Cents,
+    pub iva: Cents,
+    pub esenti: Cents,
+    pub cassa: Cents,
+    pub base_ritenuta: Cents,
+    pub ritenuta: Cents,
+    pub netto: Cents,
+}
+
+/// Calcola totale, IVA, ritenuta e netto da pagare.
+/// - `agevolato`: fornitore in regime forfettario (senza IVA e senza ritenuta);
+/// - `cassa`: contributo della cassa professionale, nell'imponibile IVA ma escluso dalla base della ritenuta;
+/// - `esenti`: importi fuori campo IVA e non soggetti a ritenuta (es. spese anticipate).
+pub fn calcola_fattura(base: BaseCalcolo, importo: Cents, iva_pc: f64, rit_pc: f64, cassa: Cents, esenti: Cents, agevolato: bool) -> CalcoloFattura {
+    let (iva_pc, rit_pc) = if agevolato { (0.0, 0.0) } else { (iva_pc.max(0.0), rit_pc.max(0.0)) };
+    let d = 1.0 + iva_pc / 100.0;
+    let k = rit_pc / 100.0;
+    let avanti = |t: Cents| -> CalcoloFattura {
+        let imp = (((t - esenti) as f64) / d).round() as Cents;
+        let iva = t - esenti - imp;
+        let base_rit = (imp - cassa).max(0);
+        let rit = ((base_rit as f64) * k).round() as Cents;
+        CalcoloFattura { totale: t, imponibile: imp, iva, esenti, cassa, base_ritenuta: base_rit, ritenuta: rit, netto: t - rit }
+    };
+    match base {
+        BaseCalcolo::Totale => avanti(importo),
+        BaseCalcolo::Netto => {
+            let t0 = ((importo as f64 - k * cassa as f64 - k * esenti as f64 / d) / (1.0 - k / d)).round() as Cents;
+            // aggiusta di qualche centesimo perché il netto coincida con quello indicato
+            for dt in [0, 1, -1, 2, -2] {
+                let r = avanti(t0 + dt);
+                if r.netto == importo {
+                    return r;
+                }
+            }
+            avanti(t0)
+        }
+    }
+}
+
 fn scadenza_semestrale(d: NaiveDate) -> NaiveDate {
     if d.month() <= 6 {
         NaiveDate::from_ymd_opt(d.year(), 6, 30).unwrap()
@@ -230,6 +283,17 @@ impl Db {
             let id = db.conn.last_insert_rowid();
             Ok(id)
         })
+    }
+
+    /// Data di competenza della fattura (può cadere in un esercizio diverso da quello della data fattura).
+    pub fn imposta_competenza_fattura(&self, fattura: i64, data: &str) -> Result<()> {
+        self.conn.execute("UPDATE fattura SET data_competenza=?2 WHERE id=?1", params![fattura, data])?;
+        Ok(())
+    }
+
+    /// Esercizio del condominio che comprende la data indicata (ISO).
+    pub fn esercizio_alla_data(&self, cond: i64, data: &str) -> Option<i64> {
+        self.conn.query_row("SELECT id FROM esercizio WHERE condominio_id=?1 AND dal<=?2 AND al>=?2 ORDER BY dal DESC LIMIT 1", params![cond, data], |r| r.get(0)).ok()
     }
 
     pub fn paga_fattura(&self, fattura: i64, data: &str, conto_corrente: i64) -> Result<()> {

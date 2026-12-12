@@ -663,7 +663,11 @@ CREATE TABLE avviso(
 CREATE INDEX idx_avviso_persona ON avviso(condominio_id, persona_id, piano_id, numero_rata);
 "#;
 
-pub const VERSIONE_SCHEMA: i64 = 8;
+const SCHEMA_V9: &str = r#"
+ALTER TABLE fattura ADD COLUMN data_competenza TEXT;
+"#;
+
+pub const VERSIONE_SCHEMA: i64 = 9;
 
 impl Db {
     pub fn apri(percorso: &Path, archivio_dir: &Path) -> Result<Db> {
@@ -703,7 +707,7 @@ impl Db {
     pub fn migra_a(&self, massima: i64) -> Result<()> {
         self.conn.execute_batch("PRAGMA foreign_keys=ON;")?;
         let v: i64 = self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5), (6, SCHEMA_V6), (7, crate::allegati::SCHEMA_V7), (8, SCHEMA_V8)] {
+        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5), (6, SCHEMA_V6), (7, crate::allegati::SCHEMA_V7), (8, SCHEMA_V8), (9, SCHEMA_V9)] {
             if v >= versione || versione > massima {
                 continue;
             }

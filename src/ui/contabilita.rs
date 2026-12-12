@@ -28,8 +28,15 @@ pub struct Stato {
     m_numero: String,
     m_pagata: bool,
     m_rit: bool,
-    m_base: String,
-    m_perc: String,
+    m_confatt: bool,
+    m_data_fatt: String,
+    m_data_pag: String,
+    m_base_netto: bool,
+    m_agev: bool,
+    m_iva: String,
+    m_rperc: String,
+    m_cassa: String,
+    m_esenti: String,
     cache: Cache<Vec<Movimento>>,
     sel: Option<usize>,
     nuovo: bool,
@@ -61,8 +68,15 @@ impl Default for Stato {
             m_numero: String::new(),
             m_pagata: true,
             m_rit: false,
-            m_base: String::new(),
-            m_perc: "4".into(),
+            m_confatt: true,
+            m_data_fatt: data_it(&oggi_iso()),
+            m_data_pag: data_it(&oggi_iso()),
+            m_base_netto: true,
+            m_agev: false,
+            m_iva: "22".into(),
+            m_rperc: "20".into(),
+            m_cassa: String::new(),
+            m_esenti: String::new(),
             cache: Cache::default(),
             sel: None,
             all: Default::default(),
@@ -170,22 +184,30 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     let movs: Vec<&Movimento> = tutti.iter().filter(|m| f.is_empty() || m.descrizione.to_lowercase().contains(&f) || m.conto.to_lowercase().contains(&f)).collect();
     let (entrate, uscite) = c.db.riepilogo_cassa(c.cond, dal.as_deref(), al.as_deref()).unwrap_or((0, 0));
     let grigio = pal().muto;
-    let righe: Vec<Riga> = movs
-        .iter()
-        .map(|m| {
-            let spento = m.stornato || m.storno_di.is_some();
-            let t = |s: String| -> Cella {
-                if spento {
-                    colorata(s, grigio)
-                } else {
-                    s.into()
-                }
-            };
-            let descr = if m.stornato { format!("{} (stornato)", m.descrizione) } else { m.descrizione.clone() };
-            let imp = if spento { colorata(format_eur(m.importo), grigio) } else { cella_eur(m.importo) };
-            Riga::new(vec![t(data_it(&m.data)), t(descr), imp, t(nome_origine(&m.origine).to_string()), t(m.conto.clone())])
-        })
-        .collect();
+    // ritenuta d'acconto delle fatture pagate: sotto il movimento compare la riga «Erario»
+    let ritenute: std::collections::HashMap<i64, Cents> = c.db.elenco_fatture(c.cond, None).unwrap_or_default().into_iter().filter(|f| f.ritenuta > 0).map(|f| (f.id, f.ritenuta)).collect();
+    let mut righe: Vec<Riga> = vec![];
+    let mut mappa: Vec<usize> = vec![]; // riga della tabella -> movimento
+    for (k, m) in movs.iter().enumerate() {
+        let spento = m.stornato || m.storno_di.is_some();
+        let t = |s: String| -> Cella {
+            if spento {
+                colorata(s, grigio)
+            } else {
+                s.into()
+            }
+        };
+        let descr = if m.stornato { format!("{} (stornato)", m.descrizione) } else { m.descrizione.clone() };
+        let imp = if spento { colorata(format_eur(m.importo), grigio) } else { cella_eur(m.importo) };
+        righe.push(Riga::new(vec![t(data_it(&m.data)), t(descr), imp, t(nome_origine(&m.origine).to_string()), t(m.conto.clone())]));
+        mappa.push(k);
+        if !spento && m.origine == "pagamento_fattura" {
+            if let Some(rit) = m.origine_id.and_then(|f| ritenute.get(&f)) {
+                righe.push(Riga::new(vec![colorata("", grigio), colorata("      Erario – ritenuta d'acconto da versare", grigio), colorata(format_eur(-*rit), grigio), colorata("Ritenuta", grigio), colorata("(F24)", grigio)]));
+                mappa.push(k);
+            }
+        }
+    }
     let piede = Riga::new(vec![
         forte(""),
         forte(format!("Totale ({} movimenti)   Entrate {} · Uscite {}", movs.len(), format_eur(entrate), format_eur(uscite))),
@@ -194,7 +216,7 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     if st.sel.map(|i| i >= righe.len()).unwrap_or(false) {
         st.sel = None;
     }
-    let scelto: Option<&Movimento> = st.sel.and_then(|i| movs.get(i).copied());
+    let scelto: Option<&Movimento> = st.sel.and_then(|i| mappa.get(i)).and_then(|k| movs.get(*k).copied());
 
     barra_azioni(ui, "az_mov", |ui| {
         if azione(ui, "📄", BLU, "Nuovo") {
@@ -233,8 +255,11 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         let fornitori = c.db.elenco_fornitori(c.cond).unwrap_or_default();
         let forn_el: Vec<(i64, String)> = fornitori.iter().map(|f| (f.id, f.ragione_sociale.clone())).collect();
         egui::Window::new("Nuovo movimento di gestione").open(&mut aperta).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ui.ctx(), |ui| {
+            let alt = (ui.ctx().screen_rect().height() - 150.0).max(300.0);
+            egui::ScrollArea::vertical().max_height(alt).auto_shrink([true, true]).show(ui, |ui| {
             ui.label(RichText::new("Spese a fornitori, ritenute, interessi, spese bancarie, saldo iniziale…").small().weak());
             let importo = parse_eur(&st.m_importo).unwrap_or(0);
+            let con_forn = !st.m_entrata && st.m_forn.is_some();
             egui::Grid::new("g_mov").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
                 ui.label("Tipo");
                 ui.horizontal(|ui| {
@@ -242,7 +267,21 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                     ui.selectable_value(&mut st.m_entrata, false, "Uscita (spesa)");
                 });
                 ui.end_row();
-                campo(ui, "Data (GG/MM/AAAA)", &mut st.m_data);
+                campo(ui, "Data di competenza", &mut st.m_data);
+                if con_forn {
+                    ui.label("Fattura");
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut st.m_confatt, "con fattura del");
+                        ui.add_enabled(st.m_confatt, egui::TextEdit::singleline(&mut st.m_data_fatt).desired_width(90.0));
+                    });
+                    ui.end_row();
+                    ui.label("Pagamento");
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut st.m_pagata, "pagata il");
+                        ui.add_enabled(st.m_pagata, egui::TextEdit::singleline(&mut st.m_data_pag).desired_width(90.0));
+                    });
+                    ui.end_row();
+                }
                 ui.label("Conto di spesa");
                 let prima = st.m_voce;
                 scegli(ui, "mov_voce", &mut st.m_voce, &conti_spesa, "(nessuno)");
@@ -261,90 +300,125 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                     ui.label("Fornitore");
                     scegli(ui, "mov_forn", &mut st.m_forn, &forn_el, "(nessuno)");
                     ui.end_row();
-                    if st.m_forn.is_some() {
+                    if con_forn && st.m_confatt {
                         campo(ui, "N. documento / fattura", &mut st.m_numero);
                     }
                 }
-                campo(ui, "Descrizione *", &mut st.m_descr);
-                campo(ui, "Importo totale (€)", &mut st.m_importo);
+                campo(ui, "Causale *", &mut st.m_descr);
+                let etichetta = if con_forn && st.m_rit { if st.m_base_netto { "Netto a pagare (€)" } else { "Totale documento (€)" } } else { "Importo (€)" };
+                campo(ui, etichetta, &mut st.m_importo);
                 ui.label(if st.m_entrata { "Incassato sul conto" } else { "Pagamento dal conto" });
                 scegli(ui, "mov_cc", &mut st.m_conto, &conti, "");
                 ui.end_row();
             });
-            let con_forn = !st.m_entrata && st.m_forn.is_some();
+            let mut calc: Option<crate::fornitori::CalcoloFattura> = None;
             if con_forn {
-                ui.checkbox(&mut st.m_pagata, "Già pagata (esce dal conto alla data indicata)");
                 ui.checkbox(&mut st.m_rit, "Aggiungi ritenuta d'acconto");
                 if st.m_rit {
-                    // regime del fornitore come proposta
-                    if st.m_base.is_empty() {
-                        st.m_base = st.m_importo.clone();
-                    }
                     if let Some(f) = fornitori.iter().find(|f| Some(f.id) == st.m_forn) {
-                        if ui.small_button(format!("Usa il regime del fornitore ({})", f.regime_ritenuta)).clicked() {
-                            st.m_perc = match f.regime_ritenuta.as_str() {
+                        if ui.small_button(format!("Proponi i dati del fornitore ({})", match f.regime_ritenuta.as_str() { "appalti4" => "ritenuta 4%", "professionista20" => "ritenuta 20%", _ => "nessuna ritenuta" })).clicked() {
+                            st.m_rperc = match f.regime_ritenuta.as_str() {
                                 "appalti4" => "4".into(),
                                 "professionista20" => "20".into(),
                                 _ => "0".into(),
                             };
                         }
                     }
-                    egui::Grid::new("g_rit").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                        campo(ui, "Base imponibile (€)", &mut st.m_base);
-                        campo(ui, "Aliquota ritenuta (%)", &mut st.m_perc);
+                    elenco::riquadro(ui, |ui| {
+                        ui.label(RichText::new("Calcolo ritenuta d'acconto").family(tema::grassetto_famiglia()));
+                        ui.label(RichText::new("Base di partenza").small().color(pal().muto));
+                        ui.horizontal(|ui| {
+                            ui.selectable_value(&mut st.m_base_netto, true, "Netto a pagare");
+                            ui.selectable_value(&mut st.m_base_netto, false, "Totale documento");
+                        });
+                        ui.checkbox(&mut st.m_agev, "Fornitore in regime agevolato (forfettario): senza IVA e senza ritenuta");
+                        ui.add_enabled_ui(!st.m_agev, |ui| {
+                            egui::Grid::new("g_rit").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                                ui.label("Aliquota IVA in fattura (%)");
+                                egui::ComboBox::from_id_salt("rit_iva").selected_text(format!("{}%", st.m_iva)).show_ui(ui, |ui| {
+                                    for v in ["0", "4", "5", "10", "22"] {
+                                        ui.selectable_value(&mut st.m_iva, v.to_string(), format!("{}%", v));
+                                    }
+                                });
+                                ui.end_row();
+                                ui.label("Aliquota ritenuta d'acconto (%)");
+                                egui::ComboBox::from_id_salt("rit_perc").selected_text(format!("{}%", st.m_rperc)).show_ui(ui, |ui| {
+                                    for v in ["0", "4", "10", "20", "23"] {
+                                        ui.selectable_value(&mut st.m_rperc, v.to_string(), format!("{}%", v));
+                                    }
+                                });
+                                ui.end_row();
+                                campo(ui, "Cassa professionale esclusa da ritenuta (€)", &mut st.m_cassa);
+                                campo(ui, "Redditi esenti, es. spese anticipate (€)", &mut st.m_esenti);
+                            });
+                        });
+                        let iva: f64 = st.m_iva.replace(',', ".").trim().parse().unwrap_or(22.0);
+                        let rp: f64 = st.m_rperc.replace(',', ".").trim().parse().unwrap_or(0.0);
+                        let base = if st.m_base_netto { crate::fornitori::BaseCalcolo::Netto } else { crate::fornitori::BaseCalcolo::Totale };
+                        let r = crate::fornitori::calcola_fattura(base, importo, iva, rp, parse_eur(&st.m_cassa).unwrap_or(0), parse_eur(&st.m_esenti).unwrap_or(0), st.m_agev);
+                        ui.separator();
+                        for (k, v) in [("Totale documento", r.totale), ("Imponibile IVA", r.imponibile), ("IVA", r.iva), ("Base della ritenuta", r.base_ritenuta), ("Ritenuta d'acconto (da versare all'Erario)", r.ritenuta), ("Netto a pagare al fornitore", r.netto)] {
+                            ui.horizontal(|ui| {
+                                ui.label(k);
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(RichText::new(format_eur(v)).family(tema::grassetto_famiglia())));
+                            });
+                        }
+                        ui.label(RichText::new("La ritenuta va versata con F24 entro il 16 del mese successivo al pagamento.").small().color(pal().muto));
+                        calc = Some(r);
                     });
-                    let base = parse_eur(&st.m_base).unwrap_or(0);
-                    let perc: f64 = st.m_perc.replace(',', ".").trim().parse().unwrap_or(0.0);
-                    let rit = ((base as f64) * perc / 100.0).round() as i64;
-                    ui.label(format!("Ritenuta {}  ·  Netto al fornitore {}  ·  Da versare con F24 il 16 del mese successivo", format_eur(rit), format_eur(importo - rit)));
                 }
             }
             if elenco::primario(ui, "Registra movimento") {
                 let voce = st.m_sotto.or(st.m_voce);
-                match (st.m_conto, parse_eur(&st.m_importo), data_iso(&st.m_data)) {
-                    (Some(cc), Some(imp), Some(d)) if imp > 0 => {
+                match (st.m_conto, data_iso(&st.m_data)) {
+                    (Some(cc), Some(comp)) if importo > 0 => {
                         if con_forn {
-                            // spesa a fornitore: fattura (con eventuale ritenuta) ed, se pagata, uscita dal conto
-                            let (Some(es), Some(forn)) = (c.esercizio, st.m_forn) else {
-                                c.errore("Serve un esercizio aperto e un fornitore");
+                            let Some(forn) = st.m_forn else { return };
+                            let Some(data_fatt) = (if st.m_confatt { data_iso(&st.m_data_fatt) } else { Some(comp.clone()) }) else {
+                                c.errore("Data fattura non valida");
                                 return;
                             };
-                            let base = if st.m_rit { parse_eur(&st.m_base).unwrap_or(imp) } else { imp };
-                            let base = base.min(imp).max(1);
-                            let numero = if st.m_numero.trim().is_empty() { format!("s.n. {}", chrono::Local::now().format("%d%m%Y%H%M%S")) } else { st.m_numero.trim().to_string() };
+                            let Some(data_pag) = (if st.m_pagata { data_iso(&st.m_data_pag) } else { Some(comp.clone()) }) else {
+                                c.errore("Data di pagamento non valida");
+                                return;
+                            };
+                            let es = c.db.esercizio_alla_data(c.cond, &comp).or(c.esercizio);
+                            let Some(es) = es else {
+                                c.errore("Nessun esercizio comprende la data di competenza");
+                                return;
+                            };
+                            // senza calcolo: importo = totale, nessuna IVA scorporata, nessuna ritenuta
+                            let r = calc.clone().unwrap_or(crate::fornitori::CalcoloFattura { totale: importo, imponibile: importo, netto: importo, ..Default::default() });
+                            let numero = if !st.m_confatt || st.m_numero.trim().is_empty() { format!("s.n. {}", chrono::Local::now().format("%d%m%Y%H%M%S")) } else { st.m_numero.trim().to_string() };
                             let n = crate::fornitori::NuovaFattura {
                                 condominio_id: c.cond,
                                 esercizio_id: es,
                                 fornitore_id: forn,
                                 voce_id: voce,
                                 numero,
-                                data: d.clone(),
+                                data: data_fatt,
                                 descrizione: st.m_descr.trim().to_string(),
-                                imponibile: base,
-                                iva: imp - base,
+                                imponibile: r.totale - r.iva,
+                                iva: r.iva,
                             };
-                            let rit = if st.m_rit {
-                                let perc: f64 = st.m_perc.replace(',', ".").trim().parse().unwrap_or(0.0);
-                                Some(((base as f64) * perc / 100.0).round() as i64)
-                            } else {
-                                Some(0)
-                            };
-                            let r = c.db.registra_fattura_con_ritenuta(&n, rit);
-                            if let Some(id) = c.esito(r, "Spesa registrata") {
+                            let reg = c.db.registra_fattura_con_ritenuta(&n, Some(r.ritenuta));
+                            if let Some(id) = c.esito(reg, "Spesa registrata") {
+                                let _ = c.db.imposta_competenza_fattura(id, &comp);
                                 if st.m_pagata {
-                                    let r = c.db.paga_fattura(id, &d, cc);
-                                    c.esito(r, "Spesa pagata");
+                                    let p = c.db.paga_fattura(id, &data_pag, cc);
+                                    c.esito(p, "Spesa pagata");
                                 }
                                 st.m_descr.clear();
                                 st.m_importo.clear();
                                 st.m_numero.clear();
-                                st.m_base.clear();
+                                st.m_cassa.clear();
+                                st.m_esenti.clear();
                                 st.m_rit = false;
                                 st.nuovo = false;
                             }
                         } else {
-                            let r = c.db.registra_movimento_manuale(c.cond, cc, &d, &st.m_descr, if st.m_entrata { imp } else { -imp }, voce);
-                            if c.esito(r, "Movimento registrato").is_some() {
+                            let reg = c.db.registra_movimento_manuale(c.cond, cc, &comp, &st.m_descr, if st.m_entrata { importo } else { -importo }, voce);
+                            if c.esito(reg, "Movimento registrato").is_some() {
                                 st.m_descr.clear();
                                 st.m_importo.clear();
                                 st.nuovo = false;
@@ -354,6 +428,7 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                     _ => c.errore("Controlla conto, data e importo (positivo)"),
                 }
             }
+            });
         });
         if !aperta {
             st.nuovo = false;
