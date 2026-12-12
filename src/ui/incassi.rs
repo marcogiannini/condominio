@@ -38,6 +38,9 @@ pub struct Stato {
     guidata: bool,
     passo: usize,
     ricevuta: usize,
+    spese_inc: bool,
+    spese_imp: String,
+    spese_forn: Option<i64>,
 }
 
 #[derive(Clone, Default)]
@@ -86,6 +89,9 @@ impl Default for Stato {
             guidata: false,
             passo: 0,
             ricevuta: 0,
+            spese_inc: false,
+            spese_imp: String::new(),
+            spese_forn: None,
         }
     }
 }
@@ -180,7 +186,37 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     });
     ui.separator();
     match st.tab {
-        0 => registra(c, st, ui, pers, &conti, sit.salvadanaio),
+        0 => {
+            let oggi = oggi_iso();
+            let aperte = c.db.rate_aperte(c.cond, pers).unwrap_or_default();
+            ui.columns(2, |col| {
+                col[0].label(RichText::new("Rate da pagare").size(17.0).family(tema::grassetto_famiglia()));
+                col[0].label(RichText::new("In rosso le rate scadute. Le puoi spuntare nella distribuzione manuale.").color(pal().muto));
+                let mut tot = 0;
+                egui::Grid::new("g_aperte").striped(true).num_columns(4).show(&mut col[0], |ui| {
+                    for h in ["Scadenza", "Rata", "Residuo", ""] {
+                        ui.strong(h);
+                    }
+                    ui.end_row();
+                    for r in &aperte {
+                        let scaduta = r.scadenza < oggi;
+                        tot += r.residuo();
+                        let col_t = if scaduta { ROSSO } else { ui.visuals().text_color() };
+                        ui.label(RichText::new(data_it(&r.scadenza)).color(col_t));
+                        ui.label(format!("{} n. {}", r.piano, r.numero));
+                        ui.label(RichText::new(format_eur(r.residuo())).color(col_t));
+                        ui.label(if scaduta { "scaduta" } else { "" });
+                        ui.end_row();
+                    }
+                });
+                if aperte.is_empty() {
+                    col[0].label("Nessuna rata aperta.");
+                }
+                col[0].separator();
+                col[0].label(RichText::new(format!("{} rate aperte · totale {}", aperte.len(), format_eur(tot))).family(tema::grassetto_famiglia()));
+                registra(c, st, &mut col[1], pers, &conti, sit.salvadanaio);
+            });
+        }
         1 => storico(c, st, ui, pers),
         2 => estratto(c, st, ui, pers, &nome),
         _ => {
@@ -467,6 +503,7 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
                 }
                 let r = c.db.registra_incasso(&n);
                 if let Some(id) = c.esito(r, "Incasso registrato") {
+                    registra_spese_incasso(c, st, &data_iso(&st.data).unwrap_or_else(oggi_iso));
                     if st.ricevuta > 0 {
                         match c.db.html_ricevuta_incasso(id) {
                             Ok(h) => apri_html(c, "ricevuta", &h),
@@ -900,6 +937,7 @@ fn guidata(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)], 
                 ui.selectable_value(&mut st.ricevuta, 1, "Singola");
                 ui.selectable_value(&mut st.ricevuta, 2, "Doppia copia");
             });
+            spese_incasso_ui(c, st, ui);
         }
         _ => {
             let nome = persone.iter().find(|x| Some(x.0) == st.persona).map(|x| x.1.clone()).unwrap_or_default();
@@ -952,6 +990,7 @@ fn guidata(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)], 
             };
             let r = c.db.registra_incasso(&n);
             if let Some(id) = c.esito(r, "Versamento registrato") {
+                registra_spese_incasso(c, st, &data_iso(&st.data).unwrap_or_else(oggi_iso));
                 if st.ricevuta > 0 {
                     match c.db.html_ricevuta_incasso(id) {
                         Ok(h) => apri_html(c, "ricevuta", &h),
@@ -966,4 +1005,48 @@ fn guidata(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)], 
             }
         }
     });
+}
+
+/// Opzione «Addebita spese d'incasso»: una commissione (es. del bollettino) pagata al fornitore con il conto del versamento.
+fn spese_incasso_ui(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
+    ui.checkbox(&mut st.spese_inc, "Addebita spese d'incasso (commissione pagata a un fornitore)");
+    if st.spese_inc {
+        let forn: Vec<(i64, String)> = c.db.elenco_fornitori(c.cond).unwrap_or_default().iter().map(|f| (f.id, f.ragione_sociale.clone())).collect();
+        ui.horizontal(|ui| {
+            ui.label("Importo (€)");
+            ui.add(egui::TextEdit::singleline(&mut st.spese_imp).desired_width(80.0));
+            ui.label("Fornitore");
+            scegli(ui, "inc_sp_forn", &mut st.spese_forn, &forn, "");
+        });
+    }
+}
+
+/// Registra e paga la spesa d'incasso, se richiesta (stesso conto e stessa data del versamento).
+fn registra_spese_incasso(c: &mut Ctx, st: &mut Stato, data: &str) {
+    if !st.spese_inc {
+        return;
+    }
+    let (Some(es), Some(forn), Some(imp), Some(cc)) = (c.esercizio, st.spese_forn, parse_eur(&st.spese_imp), st.conto) else {
+        c.errore("Versamento registrato, ma le spese d'incasso no: indica importo e fornitore");
+        return;
+    };
+    if imp <= 0 {
+        return;
+    }
+    let n = crate::fornitori::NuovaFattura {
+        condominio_id: c.cond,
+        esercizio_id: es,
+        fornitore_id: forn,
+        voce_id: None,
+        numero: format!("incasso {}", data_it(data)),
+        data: data.to_string(),
+        descrizione: "Spese d'incasso".into(),
+        imponibile: imp,
+        iva: 0,
+    };
+    let r = c.db.registra_fattura(&n).and_then(|id| c.db.paga_fattura(id, data, cc));
+    if c.esito(r, "Spese d'incasso registrate e pagate").is_some() {
+        st.spese_inc = false;
+        st.spese_imp.clear();
+    }
 }

@@ -357,6 +357,16 @@ fn fatture(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
                 _ => {}
             });
             ui.end_row();
+            if f.ritenuta > 0 && f.stato != "stornata" {
+                for k in 0..11 {
+                    match k {
+                        2 => ui.label(RichText::new("   ↳ Ritenuta d'acconto · Erario").color(pal().muto)),
+                        6 => ui.label(RichText::new(format!("-{}", format_eur(f.ritenuta))).color(pal().muto)),
+                        _ => ui.label(""),
+                    };
+                }
+                ui.end_row();
+            }
         }
     });
     super::allegati::pannello(c, &mut st.all, ui, &["fattura"]);
