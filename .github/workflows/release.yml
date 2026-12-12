@@ -33,7 +33,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/Amministrabile_Portatile | Out-Null
-          Copy-Item target/release/condominio.exe dist/Amministrabile_Portatile/
+          Copy-Item target/release/amministrabile.exe dist/Amministrabile_Portatile/
+          # copia con il vecchio nome: serve solo agli aggiornamenti automatici delle versioni precedenti
+          Copy-Item target/release/amministrabile.exe dist/Amministrabile_Portatile/condominio.exe
           "Modalita portatile: i dati sono salvati nella cartella 'dati' accanto a questo programma." | Out-File dist/Amministrabile_Portatile/portable.txt -Encoding utf8
           Compress-Archive -Path dist/Amministrabile_Portatile -DestinationPath dist/Amministrabile_Portatile.zip
           choco install innosetup -y --no-progress

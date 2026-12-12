@@ -18,7 +18,7 @@ SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 SetupIconFile=condominio.ico
-UninstallDisplayIcon={app}\condominio.exe
+UninstallDisplayIcon={app}\amministrabile.exe
 UninstallDisplayName={#AppName}
 
 [Languages]
@@ -28,12 +28,15 @@ Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "desktopicon"; Description: "Crea un'icona sul desktop"; Flags: unchecked
 
 [Files]
-Source: "..\target\release\condominio.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\target\release\amministrabile.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+Type: files; Name: "{app}\condominio.exe"
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\condominio.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\condominio.exe"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{app}\amministrabile.exe"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\amministrabile.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\condominio.exe"; Description: "Avvia {#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\amministrabile.exe"; Description: "Avvia {#AppName}"; Flags: nowait postinstall skipifsilent
 ; I dati degli utenti (in %APPDATA%) NON vengono toccati dalla disinstallazione.

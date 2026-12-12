@@ -219,7 +219,8 @@ pub fn applica(v: &Versione, inst: Installazione, stato: &Arc<Mutex<Avanzamento>
                 let mut trovato = false;
                 for i in 0..arc.len() {
                     let mut e = arc.by_index(i)?;
-                    if e.name().to_lowercase().ends_with("condominio.exe") {
+                    let nome = e.name().to_lowercase();
+                    if nome.ends_with("amministrabile.exe") {
                         let mut out = std::fs::File::create(&nuovo)?;
                         std::io::copy(&mut e, &mut out)?;
                         trovato = true;
@@ -227,7 +228,7 @@ pub fn applica(v: &Versione, inst: Installazione, stato: &Arc<Mutex<Avanzamento>
                     }
                 }
                 if !trovato {
-                    bail!("il pacchetto non contiene condominio.exe");
+                    bail!("il pacchetto non contiene amministrabile.exe");
                 }
             }
             let vecchio = exe.with_extension("exe.vecchio");

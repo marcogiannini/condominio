@@ -5,7 +5,7 @@
   <key>CFBundleName</key><string>Amministrabile</string>
   <key>CFBundleDisplayName</key><string>Amministrabile</string>
   <key>CFBundleIdentifier</key><string>it.amministrabile.gestionale</string>
-  <key>CFBundleExecutable</key><string>condominio</string>
+  <key>CFBundleExecutable</key><string>amministrabile</string>
   <key>CFBundleIconFile</key><string>condominio</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>@VERSIONE@</string>

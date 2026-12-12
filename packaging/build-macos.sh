@@ -12,8 +12,8 @@ cargo build --release --locked --target x86_64-apple-darwin
 
 APP="dist/Amministrabile.app"
 rm -rf dist/mac && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-lipo -create -output "$APP/Contents/MacOS/condominio" \
-  target/aarch64-apple-darwin/release/condominio target/x86_64-apple-darwin/release/condominio
+lipo -create -output "$APP/Contents/MacOS/amministrabile" \
+  target/aarch64-apple-darwin/release/amministrabile target/x86_64-apple-darwin/release/amministrabile
 cp packaging/condominio.icns "$APP/Contents/Resources/condominio.icns"
 sed "s/@VERSIONE@/$VERSIONE/g" packaging/Info.plist > "$APP/Contents/Info.plist"
 # firma "ad hoc": necessaria perché il programma parta su Apple Silicon (non è una firma di sviluppatore)

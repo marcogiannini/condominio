@@ -58,7 +58,7 @@ Il programma non è firmato con un certificato Apple: al primo avvio fai clic de
 
 ### Windows
 ```powershell
-cargo build --release           # target\release\condominio.exe
+cargo build --release           # target\release\amministrabile.exe
 ```
 Il workflow `.github/workflows/release.yml` (avvio manuale da *Actions → Build → Run workflow*) produce:
 

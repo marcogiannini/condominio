@@ -3,6 +3,10 @@ name = "condominio"
 version = "0.1.0"
 edition = "2021"
 
+[[bin]]
+name = "amministrabile"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1.0.104"
 chrono = "0.4.45"

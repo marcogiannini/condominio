@@ -69,7 +69,7 @@ impl Default for Stato {
             unita: None,
             piano: None,
             ordine: Ordine::default(),
-            accessori: true,
+            accessori: false,
             add_descr: "Spese di sollecito".into(),
             add_importo: String::new(),
             multipla: false,

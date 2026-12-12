@@ -7,13 +7,13 @@ cargo build --release --locked
 APPDIR=target/AppDir
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin"
-cp target/release/condominio "$APPDIR/usr/bin/condominio"
+cp target/release/amministrabile "$APPDIR/usr/bin/amministrabile"
 cp packaging/condominio.desktop "$APPDIR/condominio.desktop"
 cp packaging/condominio.png "$APPDIR/condominio.png"
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/condominio" "$@"
+exec "$HERE/usr/bin/amministrabile" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"
 
