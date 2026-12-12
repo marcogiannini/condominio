@@ -38,13 +38,16 @@ pub enum Ordine {
     OrdinarieAnzitutto,
     /// Prima le rate dei piani straordinari e integrativi, poi le ordinarie.
     StraordinarieAnzitutto,
+    /// L'importo si divide tra tutte le rate aperte (e quindi tra le unità) in proporzione a quanto resta da pagare.
+    Proporzionale,
 }
 
 impl Ordine {
-    pub const TUTTI: [(Ordine, &'static str); 3] = [
+    pub const TUTTI: [(Ordine, &'static str); 4] = [
         (Ordine::Scadenza, "Dalla rata più vecchia"),
         (Ordine::OrdinarieAnzitutto, "Prima le ordinarie"),
         (Ordine::StraordinarieAnzitutto, "Prima le straordinarie"),
+        (Ordine::Proporzionale, "In proporzione tra rate e unità"),
     ];
 }
 
@@ -86,6 +89,32 @@ pub struct NuovoIncasso {
     pub ordine: Ordine,
     /// Imputa prima le spese e gli interessi di mora dovuti, poi il capitale (art. 1194 c.c.).
     pub imputa_accessori: bool,
+    /// Data di competenza della rata pagata (di solito la scadenza); se `None` si usa la scadenza della prima rata imputata.
+    pub data_competenza: Option<String>,
+    /// Riferimento del pagamento (n. assegno, CRO del bonifico, n. bollettino…).
+    pub rif_pagamento: String,
+    /// Riferimento del documento rilasciato al condòmino.
+    pub rif_documento: String,
+    /// Avviso di pagamento numerato a cui si riferisce il versamento.
+    pub avviso_id: Option<i64>,
+}
+
+/// Avviso di pagamento numerato (bollettino/avviso stampato per una rata).
+#[derive(Clone, Debug)]
+pub struct Avviso {
+    pub id: i64,
+    pub numero: i64,
+    pub persona_id: i64,
+    pub persona: String,
+    pub piano_id: i64,
+    pub piano: String,
+    pub numero_rata: i64,
+    pub scadenza: String,
+    pub importo: Cents,
+    pub causale: String,
+    pub emesso_il: String,
+    pub stato: String,
+    pub incasso_id: Option<i64>,
 }
 
 #[derive(Clone, Debug)]
@@ -152,7 +181,7 @@ impl Db {
             .collect::<Result<_, _>>()?;
         v.retain(|r| r.residuo() > 0);
         match ordine {
-            Ordine::Scadenza => {}
+            Ordine::Scadenza | Ordine::Proporzionale => {}
             Ordine::OrdinarieAnzitutto => v.sort_by_key(|r| (r.piano_tipo != "ordinario", r.scadenza.clone(), r.numero, r.rata_id)),
             Ordine::StraordinarieAnzitutto => v.sort_by_key(|r| (r.piano_tipo == "ordinario", r.scadenza.clone(), r.numero, r.rata_id)),
         }
@@ -291,7 +320,18 @@ impl Db {
                 }
             }
         }
-        for r in self.rate_aperte_con(n.condominio_id, n.persona_id, n.unita_id, n.piano_id, n.ordine)? {
+        let aperte = self.rate_aperte_con(n.condominio_id, n.persona_id, n.unita_id, n.piano_id, n.ordine)?;
+        if n.ordine == Ordine::Proporzionale {
+            let (parti, avanzo) = ripartisci_proporzionale(resto, &aperte.iter().map(|r| r.residuo()).collect::<Vec<_>>());
+            for (r, a) in aperte.into_iter().zip(parti) {
+                if a > 0 {
+                    imp.capitale.push((r, a));
+                }
+            }
+            imp.resto = avanzo;
+            return Ok(imp);
+        }
+        for r in aperte {
             if resto <= 0 {
                 break;
             }
@@ -358,13 +398,29 @@ impl Db {
                 );
             }
 
+            // data di competenza: quella indicata, altrimenti la scadenza della prima rata imputata
+            let competenza: Option<String> = match n.data_competenza.as_deref().filter(|d| !d.trim().is_empty()) {
+                Some(d) => {
+                    if parse_data(d).is_none() {
+                        bail!("Data di competenza non valida");
+                    }
+                    Some(d.to_string())
+                }
+                None => match alloc.first() {
+                    Some((rid, _)) => db.conn.query_row("SELECT scadenza FROM rata WHERE id=?1", [rid], |r| r.get(0)).ok(),
+                    None => None,
+                },
+            };
             // 2) registro incasso
             db.conn.execute(
-                "INSERT INTO incasso(condominio_id,persona_id,conto_corrente_id,data,importo_cents,da_salvadanaio_cents,eccedenza_cents,metodo,note,unita_id)
-                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
-                params![n.condominio_id, n.persona_id, n.conto_corrente_id, n.data, n.importo, n.usa_salvadanaio, eccedenza, n.metodo, n.note, n.unita_id],
+                "INSERT INTO incasso(condominio_id,persona_id,conto_corrente_id,data,importo_cents,da_salvadanaio_cents,eccedenza_cents,metodo,note,unita_id,data_competenza,rif_pagamento,rif_documento,avviso_id)
+                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
+                params![n.condominio_id, n.persona_id, n.conto_corrente_id, n.data, n.importo, n.usa_salvadanaio, eccedenza, n.metodo, n.note, n.unita_id, competenza, n.rif_pagamento.trim(), n.rif_documento.trim(), n.avviso_id],
             )?;
             let inc = db.conn.last_insert_rowid();
+            if let Some(av) = n.avviso_id {
+                db.conn.execute("UPDATE avviso SET stato='incassato', incasso_id=?2 WHERE id=?1", params![av, inc])?;
+            }
             for (rid, x) in &alloc {
                 db.conn.execute("INSERT INTO allocazione(incasso_id,rata_id,importo_cents) VALUES(?1,?2,?3)", params![inc, rid, x])?;
             }
@@ -459,6 +515,8 @@ impl Db {
                 "UPDATE incasso SET stato='stornato',data_storno=?2,storno_movimento_id=?3 WHERE id=?1",
                 params![incasso, data, storno_mov],
             )?;
+            // l'avviso torna da incassare
+            db.conn.execute("UPDATE avviso SET stato='emesso', incasso_id=NULL WHERE incasso_id=?1", [incasso])?;
             Ok(())
         })
     }
@@ -569,5 +627,185 @@ impl Db {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         Ok(SituazionePersona { dovuto, versato, residuo: dovuto - versato, salvadanaio: self.saldo_salvadanaio(cond, persona)? })
+    }
+}
+
+/// Divide `totale` tra le rate in proporzione ai residui (metodo del resto più grande: nessun centesimo si perde).
+/// Restituisce le quote e quanto avanza se `totale` supera la somma dei residui.
+pub fn ripartisci_proporzionale(totale: Cents, residui: &[Cents]) -> (Vec<Cents>, Cents) {
+    let somma: Cents = residui.iter().sum();
+    if totale <= 0 || somma <= 0 {
+        return (vec![0; residui.len()], totale.max(0));
+    }
+    if totale >= somma {
+        return (residui.to_vec(), totale - somma);
+    }
+    let mut quote: Vec<Cents> = residui.iter().map(|r| ((totale as i128 * *r as i128) / somma as i128) as Cents).collect();
+    let mut resti: Vec<(i128, usize)> = residui.iter().enumerate().map(|(i, r)| ((totale as i128 * *r as i128) % somma as i128, i)).collect();
+    resti.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mancano = totale - quote.iter().sum::<Cents>();
+    for (_, i) in resti.into_iter().take(mancano as usize) {
+        quote[i] += 1;
+    }
+    (quote, 0)
+}
+
+/// Estrae il numero di un avviso da un testo digitato o letto con il lettore ottico:
+/// «67», «Ric 67», «avv. n. 67», «AVV-0067»… vale l'ultimo gruppo di cifre.
+pub fn numero_avviso_da_testo(t: &str) -> Option<i64> {
+    let mut ultimo: Option<i64> = None;
+    let mut cifre = String::new();
+    for ch in t.chars().chain(std::iter::once(' ')) {
+        if ch.is_ascii_digit() {
+            cifre.push(ch);
+        } else if !cifre.is_empty() {
+            ultimo = cifre.parse().ok().or(ultimo);
+            cifre.clear();
+        }
+    }
+    ultimo
+}
+
+impl Db {
+    /// Numero dell'avviso per questo pagatore e questa rata: se ne esiste già uno ancora da incassare lo riusa
+    /// (aggiornando l'importo), altrimenti assegna il numero successivo del condominio.
+    pub fn numero_avviso(&self, cond: i64, piano: i64, numero_rata: i64, persona: i64, importo: Cents, causale: &str) -> Result<i64> {
+        let esistente: Option<(i64, i64)> = self
+            .conn
+            .query_row(
+                "SELECT id,numero FROM avviso WHERE condominio_id=?1 AND piano_id=?2 AND numero_rata=?3 AND persona_id=?4 AND stato='emesso'",
+                params![cond, piano, numero_rata, persona],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .ok();
+        if let Some((id, numero)) = esistente {
+            self.conn.execute("UPDATE avviso SET importo_cents=?2, causale=?3 WHERE id=?1", params![id, importo, causale])?;
+            return Ok(numero);
+        }
+        let numero: i64 = self.conn.query_row("SELECT COALESCE(MAX(numero),0)+1 FROM avviso WHERE condominio_id=?1", [cond], |r| r.get(0))?;
+        self.conn.execute(
+            "INSERT INTO avviso(condominio_id,numero,piano_id,numero_rata,persona_id,importo_cents,causale,emesso_il) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+            params![cond, numero, piano, numero_rata, persona, importo, causale, oggi_iso()],
+        )?;
+        Ok(numero)
+    }
+
+    fn avviso_da_riga(r: &rusqlite::Row) -> rusqlite::Result<Avviso> {
+        Ok(Avviso {
+            id: r.get(0)?,
+            numero: r.get(1)?,
+            persona_id: r.get(2)?,
+            persona: r.get(3)?,
+            piano_id: r.get(4)?,
+            piano: r.get(5)?,
+            numero_rata: r.get(6)?,
+            scadenza: r.get::<_, Option<String>>(7)?.unwrap_or_default(),
+            importo: r.get(8)?,
+            causale: r.get(9)?,
+            emesso_il: r.get(10)?,
+            stato: r.get(11)?,
+            incasso_id: r.get(12)?,
+        })
+    }
+
+    const SELECT_AVVISO: &'static str = "SELECT a.id,a.numero,a.persona_id,trim(p.cognome||' '||p.nome),a.piano_id,pi.nome,a.numero_rata,
+            (SELECT MIN(scadenza) FROM rata WHERE piano_id=a.piano_id AND numero=a.numero_rata),a.importo_cents,a.causale,a.emesso_il,a.stato,a.incasso_id
+         FROM avviso a JOIN persona p ON p.id=a.persona_id JOIN piano_rate pi ON pi.id=a.piano_id";
+
+    /// Cerca un avviso dal numero (anche «Ric 67», «avv. n. 67», testo del lettore ottico).
+    pub fn cerca_avviso(&self, cond: i64, testo: &str) -> Result<Avviso> {
+        let Some(numero) = numero_avviso_da_testo(testo) else {
+            bail!("Non trovo un numero di avviso in «{}»", testo.trim());
+        };
+        self.conn
+            .query_row(&format!("{} WHERE a.condominio_id=?1 AND a.numero=?2", Self::SELECT_AVVISO), params![cond, numero], Self::avviso_da_riga)
+            .map_err(|_| anyhow::anyhow!("L'avviso n. {} non esiste in questo condominio", numero))
+    }
+
+    /// Avvisi emessi, dal più recente; `stato` = emesso | incassato | annullato.
+    pub fn elenco_avvisi(&self, cond: i64, stato: Option<&str>) -> Result<Vec<Avviso>> {
+        let mut st = self.conn.prepare(&format!("{} WHERE a.condominio_id=?1 AND (?2 IS NULL OR a.stato=?2) ORDER BY a.numero DESC", Self::SELECT_AVVISO))?;
+        let v = st.query_map(params![cond, stato], Self::avviso_da_riga)?.collect::<Result<Vec<_>, _>>()?;
+        Ok(v)
+    }
+
+    pub fn annulla_avviso(&self, id: i64) -> Result<()> {
+        let n = self.conn.execute("UPDATE avviso SET stato='annullato' WHERE id=?1 AND stato='emesso'", [id])?;
+        if n == 0 {
+            bail!("Si possono annullare solo gli avvisi ancora da incassare");
+        }
+        Ok(())
+    }
+
+    /// Rate (con residuo) a cui si riferisce l'avviso e quanto resta da pagare, al massimo l'importo dell'avviso.
+    pub fn rate_dell_avviso(&self, av: &Avviso) -> Result<Vec<(RataAperta, Cents)>> {
+        let cond: i64 = self.conn.query_row("SELECT condominio_id FROM avviso WHERE id=?1", [av.id], |r| r.get(0))?;
+        let mut resto = av.importo;
+        let mut out = vec![];
+        for r in self.rate_aperte_con(cond, av.persona_id, None, Some(av.piano_id), Ordine::Scadenza)? {
+            if r.numero != av.numero_rata || resto <= 0 {
+                continue;
+            }
+            let x = r.residuo().min(resto);
+            if x > 0 {
+                resto -= x;
+                out.push((r, x));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Registra il pagamento di un avviso: versa esattamente le rate indicate dall'avviso, alla data di effettivo pagamento.
+    pub fn registra_avviso(&self, avviso: i64, data_pagamento: &str, conto: Option<i64>, metodo: &str, rif_pagamento: &str) -> Result<i64> {
+        let av = self
+            .conn
+            .query_row(&format!("{} WHERE a.id=?1", Self::SELECT_AVVISO), [avviso], Self::avviso_da_riga)
+            .map_err(|_| anyhow::anyhow!("Avviso non trovato"))?;
+        match av.stato.as_str() {
+            "incassato" => bail!("L'avviso n. {} risulta già incassato", av.numero),
+            "annullato" => bail!("L'avviso n. {} è stato annullato", av.numero),
+            _ => {}
+        }
+        let cond: i64 = self.conn.query_row("SELECT condominio_id FROM avviso WHERE id=?1", [avviso], |r| r.get(0))?;
+        let rate = self.rate_dell_avviso(&av)?;
+        if rate.is_empty() {
+            bail!("Le rate dell'avviso n. {} risultano già pagate: annulla l'avviso", av.numero);
+        }
+        let importo: Cents = rate.iter().map(|x| x.1).sum();
+        self.registra_incasso(&NuovoIncasso {
+            condominio_id: cond,
+            persona_id: av.persona_id,
+            conto_corrente_id: conto,
+            data: data_pagamento.to_string(),
+            importo,
+            distribuzione: Some(rate.iter().map(|(r, x)| (r.rata_id, *x)).collect()),
+            metodo: metodo.to_string(),
+            note: format!("Avviso n. {}", av.numero),
+            data_competenza: rate.first().map(|(r, _)| r.scadenza.clone()),
+            rif_pagamento: rif_pagamento.to_string(),
+            avviso_id: Some(avviso),
+            ..Default::default()
+        })
+    }
+
+    /// Chi ha ancora da versare la rata `numero` del piano: (persona, residuo). Serve a caricare in blocco i versamenti di una rata.
+    pub fn residui_rata(&self, piano: i64, numero: i64) -> Result<Vec<(i64, String, Cents)>> {
+        let mut st = self.conn.prepare("SELECT r.persona_id,trim(p.cognome||' '||p.nome),r.id,r.importo_cents FROM rata r JOIN persona p ON p.id=r.persona_id WHERE r.piano_id=?1 AND r.numero=?2")?;
+        let righe: Vec<(i64, String, i64, Cents)> = st.query_map(params![piano, numero], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
+        drop(st);
+        let mut out: Vec<(i64, String, Cents)> = vec![];
+        for (pers, nome, rata, importo) in righe {
+            let pagato: Cents = self.conn.query_row("SELECT COALESCE(SUM(a.importo_cents),0) FROM allocazione a JOIN incasso i ON i.id=a.incasso_id WHERE a.rata_id=?1 AND i.stato='valido'", [rata], |r| r.get(0))?;
+            let residuo = importo - pagato;
+            if residuo <= 0 {
+                continue;
+            }
+            match out.iter_mut().find(|x| x.0 == pers) {
+                Some(x) => x.2 += residuo,
+                None => out.push((pers, nome, residuo)),
+            }
+        }
+        out.sort_by_key(|x| x.1.to_lowercase());
+        Ok(out)
     }
 }

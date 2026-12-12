@@ -242,7 +242,25 @@ impl Db {
         let desc = minuscolo(&m.descrizione);
         let mut out: Vec<Proposta> = vec![];
         if m.importo > 0 {
-            for p in self.persone_del_condominio(cond)? {
+            // il numero dell'avviso nella causale («Avv. 67») identifica con certezza chi sta pagando
+            let mut da_avviso: Vec<i64> = vec![];
+            if let Some(pos) = desc.find("avv") {
+                if let Some(numero) = crate::incassi::numero_avviso_da_testo(&desc[pos..]) {
+                    if let Ok(av) = self.cerca_avviso(cond, &numero.to_string()) {
+                        if av.stato == "emesso" {
+                            da_avviso.push(av.persona_id);
+                            out.push(Proposta {
+                                tipo: "incasso",
+                                riferimento_id: av.persona_id,
+                                codice_tributo: None,
+                                etichetta: format!("Avviso n. {} – {} (rata {}, {})", av.numero, av.persona, av.numero_rata, format_eur(av.importo)),
+                                punteggio: 12 + if av.importo == m.importo { 4 } else { 0 },
+                            });
+                        }
+                    }
+                }
+            }
+            for p in self.persone_del_condominio(cond)?.into_iter().filter(|p| !da_avviso.contains(&p.id)) {
                 let cogn = minuscolo(p.cognome.trim());
                 if cogn.chars().count() < 3 || !desc.contains(&cogn) {
                     continue;

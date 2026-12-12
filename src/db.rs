@@ -640,7 +640,30 @@ CREATE TABLE assemblea_invio(
 );
 "#;
 
-pub const VERSIONE_SCHEMA: i64 = 7;
+/// Avvisi di pagamento numerati, data di competenza e riferimenti dei versamenti.
+const SCHEMA_V8: &str = r#"
+ALTER TABLE incasso ADD COLUMN data_competenza TEXT;
+ALTER TABLE incasso ADD COLUMN rif_pagamento TEXT NOT NULL DEFAULT '';
+ALTER TABLE incasso ADD COLUMN rif_documento TEXT NOT NULL DEFAULT '';
+ALTER TABLE incasso ADD COLUMN avviso_id INTEGER;
+CREATE TABLE avviso(
+  id INTEGER PRIMARY KEY,
+  condominio_id INTEGER NOT NULL REFERENCES condominio(id) ON DELETE CASCADE,
+  numero INTEGER NOT NULL,
+  piano_id INTEGER NOT NULL REFERENCES piano_rate(id) ON DELETE CASCADE,
+  numero_rata INTEGER NOT NULL,
+  persona_id INTEGER NOT NULL REFERENCES persona(id),
+  importo_cents INTEGER NOT NULL,
+  causale TEXT NOT NULL DEFAULT '',
+  emesso_il TEXT NOT NULL,
+  stato TEXT NOT NULL DEFAULT 'emesso' CHECK(stato IN ('emesso','incassato','annullato')),
+  incasso_id INTEGER REFERENCES incasso(id),
+  UNIQUE(condominio_id, numero)
+);
+CREATE INDEX idx_avviso_persona ON avviso(condominio_id, persona_id, piano_id, numero_rata);
+"#;
+
+pub const VERSIONE_SCHEMA: i64 = 8;
 
 impl Db {
     pub fn apri(percorso: &Path, archivio_dir: &Path) -> Result<Db> {
@@ -680,7 +703,7 @@ impl Db {
     pub fn migra_a(&self, massima: i64) -> Result<()> {
         self.conn.execute_batch("PRAGMA foreign_keys=ON;")?;
         let v: i64 = self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5), (6, SCHEMA_V6), (7, crate::allegati::SCHEMA_V7)] {
+        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5), (6, SCHEMA_V6), (7, crate::allegati::SCHEMA_V7), (8, SCHEMA_V8)] {
             if v >= versione || versione > massima {
                 continue;
             }

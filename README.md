@@ -25,6 +25,7 @@ consuntivo → conguaglio.
 | Pratiche | Interventi dei fornitori (anche da segnalazione guasto), sinistri assicurativi, pratiche legali con cronologia |
 | Comunicazioni | Bacheca, circolari, coda e-mail SMTP con registro degli invii, segnalazioni guasto con priorità e notifiche |
 | Documenti | Archivio con filtri e ricerca full-text |
+| Registrazione versamenti | Come in DomuStudio: per condòmino con selezione delle rate pagate, in blocco per una rata, per **numero di avviso** (digitato o letto con il lettore di codici a barre), con data di competenza, riferimenti del pagamento e del documento, ripartizione proporzionale tra rate e unità. Gli avvisi e i bollettini stampati hanno un numero progressivo che si ritrova nella causale e aiuta la riconciliazione bancaria |
 | Allegati | Ricevute di pagamento, fatture e F24 (PDF e immagini) allegati a fatture, incassi, versamenti F24 e movimenti: da file, trascinando o da scanner (WIA su Windows, SANE su Linux), con più pagine riunite in un unico PDF |
 | Conformità | Controlli Art. 1130, 1130-bis, 1135 c.c.; prescrizione quinquennale |
 

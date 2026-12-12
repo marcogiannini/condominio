@@ -289,11 +289,12 @@ impl Db {
     /// Ricevuta (quietanza) di un versamento: come è stato imputato fra spese, interessi di mora e rate.
     pub fn html_ricevuta_incasso(&self, incasso: i64) -> Result<String> {
         #[allow(clippy::type_complexity)]
-        let (cond, persona, data, importo, da_salv, ecc, metodo, note, stato, data_storno, unita): (i64, i64, String, Cents, Cents, Cents, String, String, String, Option<String>, Option<i64>) =
+        let (cond, persona, data, importo, da_salv, ecc, metodo, note, stato, data_storno, unita, competenza, rif_pag, rif_doc, avv): (i64, i64, String, Cents, Cents, Cents, String, String, String, Option<String>, Option<i64>, Option<String>, String, String, Option<i64>) =
             self.conn.query_row(
-                "SELECT condominio_id,persona_id,data,importo_cents,da_salvadanaio_cents,eccedenza_cents,metodo,note,stato,data_storno,unita_id FROM incasso WHERE id=?1",
+                "SELECT condominio_id,persona_id,data,importo_cents,da_salvadanaio_cents,eccedenza_cents,metodo,note,stato,data_storno,unita_id,data_competenza,rif_pagamento,rif_documento,
+                        (SELECT numero FROM avviso WHERE id=incasso.avviso_id) FROM incasso WHERE id=?1",
                 [incasso],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?, r.get(12)?, r.get(13)?, r.get(14)?)),
             )?;
         let nome: String = self.conn.query_row("SELECT trim(cognome||' '||nome) FROM persona WHERE id=?1", [persona], |r| r.get(0))?;
         let mut b = String::new();
@@ -311,7 +312,25 @@ impl Db {
                 None => String::new(),
             },
             esc(&metodo),
-            if note.trim().is_empty() { String::new() } else { format!("<br><span class=\"muto\">{}</span>", esc(&note)) }
+            {
+                let mut extra = String::new();
+                if let Some(c) = competenza.as_deref().filter(|c| !c.is_empty()) {
+                    extra.push_str(&format!("<br>Data di competenza: {}", data_it(c)));
+                }
+                if !rif_pag.trim().is_empty() {
+                    extra.push_str(&format!("<br>Riferimento del pagamento: {}", esc(&rif_pag)));
+                }
+                if !rif_doc.trim().is_empty() {
+                    extra.push_str(&format!("<br>Riferimento del documento: {}", esc(&rif_doc)));
+                }
+                if let Some(n) = avv {
+                    extra.push_str(&format!("<br>Avviso di pagamento n. {}", n));
+                }
+                if !note.trim().is_empty() {
+                    extra.push_str(&format!("<br><span class=\"muto\">{}</span>", esc(&note)));
+                }
+                extra
+            }
         ));
         b.push_str("<h2><span class=\"num\">1</span>Come è stato imputato il versamento</h2><table><thead><tr><th>Voce</th><th class=\"n\">Importo</th></tr></thead><tbody>");
         let mut tot = 0;

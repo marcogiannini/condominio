@@ -23,6 +23,18 @@ pub struct Stato {
     add_importo: String,
     multipla: bool,
     righe_multi: Vec<RigaMulti>,
+    competenza: String,
+    rif_pagamento: String,
+    rif_documento: String,
+    per_avviso: bool,
+    avviso_testo: String,
+    avviso_trovato: Option<Result<Avviso, String>>,
+    avviso_data: String,
+    avviso_metodo: String,
+    avviso_rif: String,
+    avvisi_stato: Option<&'static str>,
+    multi_piano: Option<i64>,
+    multi_rata: i64,
 }
 
 #[derive(Clone, Default)]
@@ -56,6 +68,18 @@ impl Default for Stato {
             add_importo: String::new(),
             multipla: false,
             righe_multi: vec![RigaMulti::default(); 5],
+            competenza: String::new(),
+            rif_pagamento: String::new(),
+            rif_documento: String::new(),
+            per_avviso: false,
+            avviso_testo: String::new(),
+            avviso_trovato: None,
+            avviso_data: data_it(&oggi_iso()),
+            avviso_metodo: "bollettino".into(),
+            avviso_rif: String::new(),
+            avvisi_stato: Some("emesso"),
+            multi_piano: None,
+            multi_rata: 1,
         }
     }
 }
@@ -76,9 +100,17 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         st.conto = conti.first().map(|x| x.0);
     }
     ui.horizontal(|ui| {
-        ui.selectable_value(&mut st.multipla, false, "Un condòmino");
-        ui.selectable_value(&mut st.multipla, true, "Più versamenti insieme");
+        let mut modo = if st.per_avviso { 2 } else if st.multipla { 1 } else { 0 };
+        ui.selectable_value(&mut modo, 0, "Un condòmino");
+        ui.selectable_value(&mut modo, 1, "Più versamenti insieme");
+        ui.selectable_value(&mut modo, 2, "Per numero di avviso");
+        st.multipla = modo == 1;
+        st.per_avviso = modo == 2;
     });
+    if st.per_avviso {
+        per_avviso(c, st, ui, &conti);
+        return;
+    }
     if st.multipla {
         multipla(c, st, ui, &persone, &conti);
         return;
@@ -172,6 +204,9 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
         ui.label("Metodo");
         scegli_str(ui, "inc_met", &mut st.metodo, &["bonifico", "contanti", "assegno", "bollettino", "pagoPA", "altro"]);
         ui.end_row();
+        campo(ui, "Data di competenza (opzionale)", &mut st.competenza);
+        campo(ui, "Riferimento del pagamento (n. assegno, CRO…)", &mut st.rif_pagamento);
+        campo(ui, "Riferimento del documento rilasciato", &mut st.rif_documento);
         campo(ui, "Note", &mut st.note);
     });
     ui.add_space(4.0);
@@ -250,6 +285,7 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
         piano_id: st.piano,
         ordine: st.ordine,
         imputa_accessori: st.accessori,
+        ..Default::default()
     };
     let imp = c.db.anteprima_imputazione(&base, disponibile).unwrap_or_default();
     let accessori = imp.totale_accessori();
@@ -266,18 +302,44 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
     let mut distribuzione: Option<Vec<(i64, Cents)>> = None;
     if st.manuale {
         let mut tot: Cents = 0;
-        egui::Grid::new("g_man").striped(true).num_columns(5).show(ui, |ui| {
-            for h in ["Piano", "Rata", "Scadenza", "Residuo", "Importo da imputare"] {
+        let mut cambiata = false;
+        ui.horizontal(|ui| {
+            if ui.button("Seleziona tutte").clicked() {
+                for r in &aperte {
+                    st.per_rata.insert(r.rata_id, format_eur(r.residuo()).trim_end_matches(" €").to_string());
+                }
+                cambiata = true;
+            }
+            if ui.button("Nessuna").clicked() {
+                st.per_rata.clear();
+                cambiata = true;
+            }
+            ui.label(RichText::new("Spunta le rate che il condòmino sta pagando: l'importo si compila da solo. Per un pagamento parziale modifica la cifra.").small().color(pal().muto));
+        });
+        egui::Grid::new("g_man").striped(true).num_columns(6).show(ui, |ui| {
+            for h in ["", "Piano", "Rata", "Scadenza", "Residuo", "Importo da imputare"] {
                 ui.strong(h);
             }
             ui.end_row();
             for r in &aperte {
+                let attiva = st.per_rata.get(&r.rata_id).and_then(|t| parse_eur(t)).map(|x| x > 0).unwrap_or(false);
+                let mut sel = attiva;
+                if ui.checkbox(&mut sel, "").changed() {
+                    if sel {
+                        st.per_rata.insert(r.rata_id, format_eur(r.residuo()).trim_end_matches(" €").to_string());
+                    } else {
+                        st.per_rata.remove(&r.rata_id);
+                    }
+                    cambiata = true;
+                }
                 ui.label(&r.piano);
                 ui.label(r.numero.to_string());
                 ui.label(data_it(&r.scadenza));
                 ui.label(format_eur(r.residuo()));
                 let e = st.per_rata.entry(r.rata_id).or_default();
-                ui.add(egui::TextEdit::singleline(e).desired_width(100.0).hint_text("0,00"));
+                if ui.add(egui::TextEdit::singleline(e).desired_width(100.0).hint_text("0,00")).changed() {
+                    cambiata = true;
+                }
                 ui.end_row();
             }
         });
@@ -294,6 +356,11 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
                 }
                 _ => {}
             }
+        }
+        if cambiata {
+            // l'importo versato segue la selezione (al netto del credito del Salvadanaio che si sta usando)
+            let da_versare = (tot - usa).max(0);
+            st.importo = if da_versare > 0 { format_eur(da_versare).trim_end_matches(" €").to_string() } else { String::new() };
         }
         let diff = disponibile - accessori - tot;
         let col = if diff < 0 { ROSSO } else { ui.visuals().text_color() };
@@ -337,9 +404,20 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
                     piano_id: st.piano,
                     ordine: st.ordine,
                     imputa_accessori: st.accessori,
+                    data_competenza: if st.competenza.trim().is_empty() { None } else { data_iso(&st.competenza) },
+                    rif_pagamento: st.rif_pagamento.clone(),
+                    rif_documento: st.rif_documento.clone(),
+                    avviso_id: None,
                 };
+                if !st.competenza.trim().is_empty() && n.data_competenza.is_none() {
+                    c.errore("Data di competenza non valida (GG/MM/AAAA)");
+                    return;
+                }
                 let r = c.db.registra_incasso(&n);
                 if c.esito(r, "Incasso registrato").is_some() {
+                    st.rif_pagamento.clear();
+                    st.rif_documento.clear();
+                    st.competenza.clear();
                     st.importo.clear();
                     st.usa.clear();
                     st.note.clear();
@@ -468,6 +546,27 @@ fn multipla(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)],
         ui.end_row();
     });
     ui.checkbox(&mut st.accessori, "Imputa prima spese e interessi di mora dovuti (art. 1194 c.c.)");
+    if let Some(es) = c.esercizio {
+        let piani: Vec<(i64, String)> = c.db.elenco_piani(es).unwrap_or_default().into_iter().filter(|p| p.stato == "attivo").map(|p| (p.id, p.nome)).collect();
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Registra i versamenti di una rata:");
+            scegli(ui, "inc_m_piano", &mut st.multi_piano, &piani, "Piano…");
+            ui.add(egui::DragValue::new(&mut st.multi_rata).range(1..=36).prefix("rata n. "));
+            if ui.button("Carica chi deve pagare").clicked() {
+                match st.multi_piano {
+                    None => c.errore("Scegli il piano"),
+                    Some(pi) => match c.db.residui_rata(pi, st.multi_rata) {
+                        Ok(v) if v.is_empty() => c.errore("Nessuno ha da versare questa rata"),
+                        Ok(v) => {
+                            st.righe_multi = v.into_iter().map(|(p, _, x)| RigaMulti { persona: Some(p), importo: format_eur(x).trim_end_matches(" €").to_string(), ..Default::default() }).collect();
+                        }
+                        Err(e) => c.err(e),
+                    },
+                }
+            }
+        });
+        ui.label(RichText::new("Compila l'importo solo per chi ha pagato e lascia vuoto (o togli la riga con ✖) per gli altri.").small().color(pal().muto));
+    }
     ui.add_space(4.0);
     let mut rimuovi: Option<usize> = None;
     egui::Grid::new("g_multi").striped(true).num_columns(5).show(ui, |ui| {
@@ -507,7 +606,7 @@ fn multipla(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)],
         };
         let mut v = vec![];
         for (i, r) in st.righe_multi.iter().enumerate() {
-            if r.persona.is_none() && r.importo.trim().is_empty() {
+            if r.importo.trim().is_empty() {
                 continue;
             }
             let (Some(p), Some(imp)) = (r.persona, parse_eur(&r.importo)) else {
@@ -532,4 +631,119 @@ fn multipla(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)],
             st.righe_multi = vec![RigaMulti::default(); 5];
         }
     }
+}
+
+/// Registrazione per numero di avviso: si digita (o si legge col lettore di codici a barre) il numero stampato
+/// sull'avviso, si controlla il riepilogo e si conferma con la data di effettivo pagamento.
+fn per_avviso(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
+    elenco::riquadro(ui, |ui| {
+        ui.label("Il numero compare sull'avviso di pagamento stampato dalle Rate e nella causale del pagamento (es. «Avv. 67»).");
+        let mut cerca = false;
+        ui.horizontal(|ui| {
+            ui.label("Numero avviso");
+            let r = ui.add(egui::TextEdit::singleline(&mut st.avviso_testo).desired_width(160.0).hint_text("es. 67 o Avv. 67"));
+            if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                cerca = true;
+            }
+            if ui.button("Visualizza").clicked() {
+                cerca = true;
+            }
+        });
+        if cerca {
+            st.avviso_trovato = Some(c.db.cerca_avviso(c.cond, &st.avviso_testo).map_err(|e| e.to_string()));
+        }
+        match st.avviso_trovato.clone() {
+            None => {}
+            Some(Err(e)) => {
+                ui.colored_label(ROSSO, e);
+            }
+            Some(Ok(av)) => {
+                let rate = c.db.rate_dell_avviso(&av).unwrap_or_default();
+                let da_incassare: Cents = rate.iter().map(|x| x.1).sum();
+                ui.add_space(4.0);
+                ui.label(RichText::new(format!("Avviso n. {} – {}", av.numero, av.persona)).strong().family(tema::grassetto_famiglia()));
+                ui.label(format!("{} · rata {} · scadenza {} · emesso il {}", av.piano, av.numero_rata, data_it(&av.scadenza), data_it(&av.emesso_il)));
+                ui.label(format!("Importo dell'avviso: {}", format_eur(av.importo)));
+                match av.stato.as_str() {
+                    "incassato" => {
+                        ui.colored_label(VERDE, "Già incassato.");
+                        if let Some(i) = av.incasso_id {
+                            if ui.button("Apri la ricevuta").clicked() {
+                                match c.db.html_ricevuta_incasso(i) {
+                                    Ok(h) => apri_html(c, "ricevuta", &h),
+                                    Err(e) => c.err(e),
+                                }
+                            }
+                        }
+                    }
+                    "annullato" => {
+                        ui.colored_label(ARANCIO, "Avviso annullato.");
+                    }
+                    _ if da_incassare == 0 => {
+                        ui.colored_label(ARANCIO, "Le rate di questo avviso risultano già pagate: puoi annullare l'avviso.");
+                        if ui.button("Annulla avviso").clicked() {
+                            let r = c.db.annulla_avviso(av.id);
+                            c.esito(r, "Avviso annullato");
+                            st.avviso_trovato = None;
+                        }
+                    }
+                    _ => {
+                        ui.label(RichText::new(format!("Da incassare: {}", format_eur(da_incassare))).strong().family(tema::grassetto_famiglia()).color(ARANCIO));
+                        if da_incassare != av.importo {
+                            ui.colored_label(ARANCIO, "Attenzione: l'importo ancora dovuto è cambiato dopo l'emissione dell'avviso.");
+                        }
+                        ui.add_space(4.0);
+                        egui::Grid::new("g_avv").num_columns(2).show(ui, |ui| {
+                            campo(ui, "Data di effettivo pagamento", &mut st.avviso_data);
+                            ui.label("Conto corrente");
+                            scegli(ui, "inc_cc_avv", &mut st.conto, conti, "");
+                            ui.end_row();
+                            ui.label("Metodo");
+                            scegli_str(ui, "inc_met_avv", &mut st.avviso_metodo, &["bollettino", "bonifico", "contanti", "assegno", "pagoPA", "altro"]);
+                            ui.end_row();
+                            campo(ui, "Riferimento del pagamento", &mut st.avviso_rif);
+                        });
+                        ui.add_space(4.0);
+                        if elenco::primario(ui, "Registra avviso") {
+                            match data_iso(&st.avviso_data) {
+                                None => c.errore("Data non valida (GG/MM/AAAA)"),
+                                Some(d) => {
+                                    let r = c.db.registra_avviso(av.id, &d, st.conto, &st.avviso_metodo, &st.avviso_rif);
+                                    if c.esito(r, &format!("Avviso n. {} incassato", av.numero)).is_some() {
+                                        st.avviso_testo.clear();
+                                        st.avviso_trovato = None;
+                                        st.avviso_rif.clear();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    });
+    ui.add_space(6.0);
+    elenco::riquadro(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Avvisi emessi").strong().family(tema::grassetto_famiglia()));
+            ui.selectable_value(&mut st.avvisi_stato, Some("emesso"), "Da incassare");
+            ui.selectable_value(&mut st.avvisi_stato, Some("incassato"), "Incassati");
+            ui.selectable_value(&mut st.avvisi_stato, None, "Tutti");
+        });
+        let avvisi = c.db.elenco_avvisi(c.cond, st.avvisi_stato).unwrap_or_default();
+        if avvisi.is_empty() {
+            ui.label(RichText::new("Nessun avviso: si numerano quando stampi gli avvisi o i bollettini dalle Rate.").color(pal().muto));
+            return;
+        }
+        let cols = [elenco::col("N.", 50.0), elenco::col("Condòmino", 0.0), elenco::col("Piano", 140.0), elenco::col("Rata", 50.0), elenco::col("Scadenza", 90.0), elenco::col_dx("Importo", 100.0), elenco::col("Stato", 90.0)];
+        let righe: Vec<elenco::Riga> = avvisi
+            .iter()
+            .map(|a| elenco::Riga::new(vec![a.numero.to_string().into(), a.persona.clone().into(), a.piano.clone().into(), a.numero_rata.to_string().into(), data_it(&a.scadenza).into(), elenco::cella_eur(a.importo), a.stato.clone().into()]))
+            .collect();
+        let e = elenco::elenco(ui, "elenco_avvisi", &cols, &righe, None, None);
+        if let Some(i) = e.clic.or(e.doppio) {
+            st.avviso_testo = avvisi[i].numero.to_string();
+            st.avviso_trovato = Some(Ok(avvisi[i].clone()));
+        }
+    });
 }

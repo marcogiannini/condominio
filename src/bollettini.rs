@@ -116,6 +116,7 @@ pub fn numero_conto_postale(iban: &str) -> Option<String> {
 }
 
 struct Pagatore {
+    persona_id: i64,
     nome: String,
     indirizzo: String,
     unita: Vec<String>,
@@ -178,7 +179,7 @@ impl Db {
                 }
                 None => {
                     let (nome, ind) = persone.get(&r.persona_id).cloned().unwrap_or_default();
-                    out.push((r.persona_id, Pagatore { nome, indirizzo: ind, unita: vec![u], importo: residuo }));
+                    out.push((r.persona_id, Pagatore { persona_id: r.persona_id, nome, indirizzo: ind, unita: vec![u], importo: residuo }));
                 }
             }
         }
@@ -209,13 +210,20 @@ impl Db {
             .conn
             .query_row("SELECT MIN(scadenza) FROM rata WHERE piano_id=?1 AND numero=?2", rusqlite::params![o.piano_id, o.numero_rata], |r| r.get(0))
             .unwrap_or_default();
-        let causale = |p: &Pagatore| -> String { format!("Rata {}/{} {} {} {}", o.numero_rata, n_rate, nome_piano, nome_es, p.unita.join(" ")) };
+        // ogni avviso ha un numero progressivo: lo si ritrova poi nella causale del pagamento e si può registrare digitandolo
+        let mut numeri: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+        for p in &pagatori {
+            let base = format!("Rata {}/{} {} {} {}", o.numero_rata, n_rate, nome_piano, nome_es, p.unita.join(" "));
+            let n = self.numero_avviso(cond, o.piano_id, o.numero_rata, p.persona_id, p.importo, &base)?;
+            numeri.insert(p.persona_id, n);
+        }
+        let causale = |p: &Pagatore| -> String { format!("Rata {}/{} {} {} {} Avv. {}", o.numero_rata, n_rate, nome_piano, nome_es, p.unita.join(" "), numeri.get(&p.persona_id).copied().unwrap_or(0)) };
         match o.modo {
             ModoBollettino::Avviso => {
                 let mut b = String::new();
                 for p in &pagatori {
                     b.push_str(&format!(
-                        "<section class=\"pag\"><div class=\"fascia\"><div class=\"cond\">{}</div><h1>Avviso di pagamento – rata {} di {}</h1>\
+                        "<section class=\"pag\"><div class=\"fascia\"><div class=\"cond\">{}</div><h1>Avviso di pagamento n. {} – rata {} di {}</h1>\
                          <div class=\"testata\">{} · scadenza {}</div></div>\
                          <p>Gentile <b>{}</b>, ti ricordiamo il versamento della rata riportata qui sotto. Puoi pagare con bollettino postale (ricopiando i dati su un bollettino bianco), con bonifico o con i canali online di Poste Italiane.</p>\
                          <div class=\"box\"><table><tbody>\
@@ -228,6 +236,7 @@ impl Db {
                          <p>Per il bonifico: IBAN <b>{}</b>.</p>\
                          <p class=\"nota\">Questo avviso non è un bollettino postale e non può essere presentato allo sportello: riporta i dati da ricopiare sul modulo.</p></section>",
                         esc(&maiuscolo_corto(&intestazione, 80)),
+                        numeri.get(&p.persona_id).copied().unwrap_or(0),
                         o.numero_rata,
                         esc(&nome_piano),
                         esc(&nome_es),
@@ -298,7 +307,7 @@ fn campi_modulo(o: &OpzioniBollettino, conto: &str, intestazione: &str, p: &Paga
 }
 
 fn pagina_prova(o: &OpzioniBollettino, conto: &str) -> String {
-    let p = Pagatore { nome: "Rossi Mario".into(), indirizzo: "Via Roma 10 Milano".into(), unita: vec!["Sc. A Int. 1".into()], importo: 123_456 };
+    let p = Pagatore { persona_id: 0, nome: "Rossi Mario".into(), indirizzo: "Via Roma 10 Milano".into(), unita: vec!["Sc. A Int. 1".into()], importo: 123_456 };
     let mut h = String::from("<div class=\"foglio\"><div class=\"avv\">PAGINA DI PROVA – metti il modulo sotto il foglio, controroluce: i dati devono cadere nelle caselle. Correggi con le regolazioni X e Y.</div>");
     for i in 0..2 {
         let top = 3.0 + 102.0 * i as f64;
