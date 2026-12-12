@@ -6,6 +6,15 @@ use crate::bollettini::{ModoBollettino, ModuloPostale, OpzioniBollettino};
 use crate::preventivo::RataRiga;
 use std::collections::{BTreeMap, HashMap};
 
+trait IntoCella {
+    fn into_cella(self) -> Cella;
+}
+impl IntoCella for String {
+    fn into_cella(self) -> Cella {
+        self.into()
+    }
+}
+
 #[derive(Default)]
 pub struct Stato {
     sel: Option<usize>,
@@ -77,6 +86,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         unita: Vec<String>,
         celle: Vec<Cents>,
         in_ritardo: Vec<bool>,
+        pagate: Vec<Cents>,
         dovuto: Cents,
         versato: Cents,
         scaduto: Cents,
@@ -85,7 +95,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     for (ip, (_, rate)) in piani.iter().enumerate() {
         for r in rate {
             let nome = nomi_persone.get(&r.persona_id).cloned().unwrap_or_else(|| format!("persona {}", r.persona_id));
-            let e = per_persona.entry(nome).or_insert_with(|| (r.persona_id, Acc { celle: vec![0; chiavi.len()], in_ritardo: vec![false; chiavi.len()], ..Default::default() }));
+            let e = per_persona.entry(nome).or_insert_with(|| (r.persona_id, Acc { celle: vec![0; chiavi.len()], in_ritardo: vec![false; chiavi.len()], pagate: vec![0; chiavi.len()], ..Default::default() }));
             if let Some(u) = unita.get(&r.unita_id) {
                 if !e.1.unita.contains(u) {
                     e.1.unita.push(u.clone());
@@ -93,6 +103,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             }
             if let Some(k) = chiavi.iter().position(|x| x.1 == ip && x.2 == r.numero) {
                 e.1.celle[k] += r.importo;
+                e.1.pagate[k] += r.pagato.min(r.importo);
                 if r.scadenza < oggi && r.pagato < r.importo {
                     e.1.in_ritardo[k] = true;
                 }
@@ -118,11 +129,25 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     let f = st.filtro.to_lowercase();
     let mut righe: Vec<Riga> = vec![];
     let mut totali = vec![0 as Cents; chiavi.len() + 4];
-    for (nome, (_, a)) in per_persona.iter().filter(|(n, _)| f.is_empty() || n.to_lowercase().contains(&f)) {
+    let mut persone_righe: Vec<i64> = vec![];
+    for (nome, (pid, a)) in per_persona.iter().filter(|(n, _)| f.is_empty() || n.to_lowercase().contains(&f)) {
         let mut celle: Vec<Cella> = vec![nome.clone().into(), a.unita.join(", ").into()];
         for (k, v) in a.celle.iter().enumerate() {
             totali[k] += v;
-            celle.push(if a.in_ritardo[k] { colorata(format_eur(*v), ROSSO) } else { format_eur(*v).into() });
+            let verde = Color32::from_rgba_unmultiplied(21, 128, 61, 38);
+            let ambra = Color32::from_rgba_unmultiplied(245, 158, 11, 70);
+            let rosso = Color32::from_rgba_unmultiplied(220, 38, 38, 48);
+            celle.push(if *v == 0 {
+                colorata("—", pal().muto)
+            } else if a.pagate[k] >= *v {
+                format_eur(*v).into_cella().con_sfondo(verde)
+            } else if a.in_ritardo[k] && a.pagate[k] == 0 {
+                colorata(format_eur(*v), ROSSO).con_sfondo(rosso)
+            } else if a.pagate[k] > 0 {
+                format_eur(*v).into_cella().con_sfondo(ambra)
+            } else {
+                format_eur(*v).into()
+            });
         }
         let saldo = a.versato - a.dovuto;
         let n = chiavi.len();
@@ -135,6 +160,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         celle.push(cella_eur(saldo));
         celle.push(cella_eur(-a.scaduto));
         righe.push(Riga::new(celle));
+        persone_righe.push(*pid);
     }
     let mut cp: Vec<Cella> = vec![forte("TOTALE COMPLESSIVO"), "".into()];
     for t in &totali[..chiavi.len()] {
@@ -147,6 +173,22 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     cp.push(if totali[n + 3] < 0 { colorata(format_eur(totali[n + 3]), ROSSO) } else { forte(format_eur(totali[n + 3])) });
     let piede = Riga::new(cp);
 
+    {
+        let n = chiavi.len();
+        let dovuto = totali[n];
+        let versato = totali[n + 1];
+        let scaduto = -totali[n + 3];
+        riga_kpi(
+            ui,
+            &[
+                ("Dovuto nell'esercizio", format_eur(dovuto), pal().testo, false),
+                ("Versato", format_eur(versato), VERDE, false),
+                ("Da versare", format_eur((dovuto - versato).max(0)), ARANCIO, false),
+                ("Scaduto e non pagato", format_eur(scaduto), if scaduto > 0 { ROSSO } else { VERDE }, scaduto > 0),
+            ],
+        );
+        ui.add_space(4.0);
+    }
     barra_azioni(ui, "az_rate", |ui| {
         if azione(ui, "🔀", BLU, "Definizione piano rateale") {
             *c.app = Some(AzioneApp::Vai(Sezione::PianiRate, None));
@@ -190,7 +232,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         if piani.is_empty() {
             ui.label(RichText::new("Nessun piano rate attivo in questo esercizio: crealo con «Definizione piano rateale».").color(ARANCIO));
         } else {
-            ui.label(format!("{} piani attivi · le rate in rosso sono scadute e non saldate", piani.len()));
+            ui.label(format!("{} piani attivi · verde: pagata · giallo: pagata in parte · rosso: scaduta e non pagata · doppio clic sul nome per aprire i versamenti", piani.len()));
         }
     });
     finestra_bollettini(c, st, es, ui);
@@ -200,6 +242,11 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     let esito = elenco(ui, "t_rate", &colonne, &righe, st.sel, Some(&piede));
     if let Some(i) = esito.clic {
         st.sel = Some(i);
+    }
+    if let Some(i) = esito.doppio {
+        if let Some(pid) = persone_righe.get(i) {
+            *c.app = Some(AzioneApp::Versamenti(*pid));
+        }
     }
 }
 

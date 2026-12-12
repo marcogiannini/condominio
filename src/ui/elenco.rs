@@ -36,6 +36,15 @@ pub struct Cella {
     pub t: String,
     pub colore: Option<Color32>,
     pub forte: bool,
+    /// Sfondo arrotondato dietro al testo (stato della cella).
+    pub sfondo: Option<Color32>,
+}
+
+impl Cella {
+    pub fn con_sfondo(mut self, s: Color32) -> Self {
+        self.sfondo = Some(s);
+        self
+    }
 }
 
 impl From<&str> for Cella {
@@ -57,11 +66,11 @@ impl From<&String> for Cella {
 }
 
 pub fn colorata(t: impl Into<String>, colore: Color32) -> Cella {
-    Cella { t: t.into(), colore: Some(colore), forte: false }
+    Cella { t: t.into(), colore: Some(colore), forte: false, sfondo: None }
 }
 
 pub fn forte(t: impl Into<String>) -> Cella {
-    Cella { t: t.into(), colore: None, forte: true }
+    Cella { t: t.into(), colore: None, forte: true, sfondo: None }
 }
 
 /// Importo in euro, rosso se negativo.
@@ -214,6 +223,11 @@ pub fn elenco(ui: &mut Ui, id: &str, cols: &[Col], righe: &[Riga], sel: Option<u
                         let pc = p.with_clip_rect(cella.intersect(ui.clip_rect()));
                         let colore = cl.colore.unwrap_or(pal().testo);
                         let f = cl.forte || riga.forte;
+                        if let Some(sf) = cl.sfondo {
+                            let larg_t = larghezza_testo(ui, &cl.t, f);
+                            let rc = Rect::from_min_max(pos2((cella.right() - 4.0 - larg_t - 8.0).max(cella.left() + 2.0), cella.top() + 3.0), pos2(cella.right() - 1.0, cella.bottom() - 3.0));
+                            pc.rect_filled(rc, 7.0, sf);
+                        }
                         if c.dx {
                             testo(&pc, pos2(cella.right() - 4.0, cella.center().y), Align2::RIGHT_CENTER, &cl.t, colore, f);
                         } else {
@@ -404,3 +418,52 @@ pub const ROSSO_ICONA: Color32 = Color32::from_rgb(210, 50, 40);
 pub const VERDE_ICONA: Color32 = Color32::from_rgb(50, 150, 70);
 pub const ARANCIO_ICONA: Color32 = Color32::from_rgb(230, 140, 20);
 pub const GRIGIO_ICONA: Color32 = Color32::from_rgb(90, 90, 90);
+
+/// Scheda con un valore in evidenza (totali, saldi): si dispone in fila con altre.
+pub fn kpi(ui: &mut Ui, larghezza: f32, titolo: &str, valore: &str, colore: Color32, allarme: bool) {
+    let p = pal();
+    let (sfondo, txt, muto) = if allarme { (colore, Color32::WHITE, Color32::from_rgb(254, 226, 226)) } else { (p.pannello, colore, p.muto) };
+    egui::Frame::none().fill(sfondo).stroke(Stroke::new(1.0_f32, if allarme { colore } else { p.bordo })).rounding(egui::Rounding::same(14.0)).inner_margin(egui::Margin::symmetric(14.0, 9.0)).show(ui, |ui| {
+        ui.set_width((larghezza - 30.0).max(80.0));
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 1.0;
+            ui.label(RichText::new(titolo).size(13.0).color(muto));
+            ui.label(RichText::new(valore).size(21.0).family(tema::grassetto_famiglia()).color(txt));
+        });
+    });
+}
+
+/// Fila di schede KPI di uguale larghezza.
+pub fn riga_kpi(ui: &mut Ui, voci: &[(&str, String, Color32, bool)]) {
+    let n = voci.len().max(1) as f32;
+    let w = (ui.available_width() - 10.0 * (n - 1.0)) / n;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        for (t, v, c, a) in voci {
+            kpi(ui, w, t, v, *c, *a);
+        }
+    });
+}
+
+/// Indicatore dei passaggi di una procedura guidata (0 = primo).
+pub fn passi(ui: &mut Ui, nomi: &[&str], corrente: usize) {
+    let p = pal();
+    ui.horizontal(|ui| {
+        for (i, n) in nomi.iter().enumerate() {
+            let fatto = i < corrente;
+            let attivo = i == corrente;
+            let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
+            let pt = ui.painter();
+            pt.circle(r.center(), 12.5, if fatto || attivo { p.accento } else { p.pannello }, Stroke::new(1.5_f32, if fatto || attivo { p.accento } else { p.bordo2 }));
+            pt.text(r.center(), Align2::CENTER_CENTER, if fatto { "✓".to_string() } else { (i + 1).to_string() }, FontId::new(13.0, tema::grassetto_famiglia()), if fatto || attivo { p.su_accento } else { p.muto });
+            if attivo {
+                ui.label(RichText::new(*n).family(tema::grassetto_famiglia()));
+            } else {
+                ui.label(RichText::new(*n).color(p.muto));
+            }
+            if i + 1 < nomi.len() {
+                ui.label(RichText::new("──").color(if fatto { p.accento } else { p.bordo }));
+            }
+        }
+    });
+}

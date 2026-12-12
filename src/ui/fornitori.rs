@@ -19,6 +19,8 @@ pub struct Stato {
     nuovo: bool,
     cerca: String,
     all: super::allegati::Stato,
+    f_pagata: bool,
+    f_filtro: usize,
 }
 
 impl Default for Stato {
@@ -40,6 +42,8 @@ impl Default for Stato {
             nuovo: false,
             cerca: String::new(),
             all: Default::default(),
+            f_pagata: false,
+            f_filtro: 0,
         }
     }
 }
@@ -241,6 +245,15 @@ fn fatture(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
                 }
             }
         }
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut st.f_pagata, "Già pagata");
+            if st.f_pagata {
+                ui.label("il giorno");
+                ui.add(egui::TextEdit::singleline(&mut st.pag_data).desired_width(100.0));
+                ui.label("dal conto");
+                scegli(ui, "ft_pag_cc2", &mut st.pag_conto, conti, "");
+            }
+        });
         if elenco::primario(ui, "Registra fattura") {
             let (Some(fid), Some(data), Some(imp), Some(iva)) = (st.f_fornitore, data_iso(&st.f_data), parse_eur(&st.f_imponibile), parse_eur(&st.f_iva)) else {
                 c.errore("Controlla fornitore, data (GG/MM/AAAA) e importi");
@@ -258,7 +271,16 @@ fn fatture(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
                 iva,
             };
             let r = c.db.registra_fattura(&n);
-            if c.esito(r, "Fattura registrata").is_some() {
+            if let Some(nuova) = c.esito(r, "Fattura registrata") {
+                if st.f_pagata {
+                    match (data_iso(&st.pag_data), st.pag_conto) {
+                        (Some(d), Some(cc)) => {
+                            let r = c.db.paga_fattura(nuova, &d, cc);
+                            c.esito(r, "Fattura pagata");
+                        }
+                        _ => c.errore("Fattura registrata ma non pagata: indica data valida e conto corrente"),
+                    }
+                }
                 st.f_numero.clear();
                 st.f_descr.clear();
                 st.f_imponibile.clear();
@@ -274,12 +296,31 @@ fn fatture(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
         scegli(ui, "ft_pag_cc", &mut st.pag_conto, conti, "");
     });
     let cont_all = c.db.conta_allegati(c.cond, "fattura").unwrap_or_default();
-    egui::Grid::new("t_fatt").striped(true).num_columns(10).show(ui, |ui| {
-        for h in ["Data", "Fornitore", "N.", "Imponibile", "IVA", "Ritenuta", "Netto", "Stato", "Allegati", "Azioni"] {
+    let tutte = c.db.elenco_fatture(c.cond, Some(es)).unwrap_or_default();
+    let tot: Cents = tutte.iter().filter(|f| f.stato != "stornata").map(|f| f.imponibile + f.iva).sum();
+    let da_pagare: Cents = tutte.iter().filter(|f| f.stato == "da_pagare").map(|f| f.netto_a_pagare()).sum();
+    let rit_aperta: Cents = tutte.iter().filter(|f| f.stato == "pagata" && !f.versata).map(|f| f.ritenuta).sum();
+    riga_kpi(
+        ui,
+        &[
+            ("Fatture registrate", format_eur(tot), pal().testo, false),
+            ("Da pagare ai fornitori", format_eur(da_pagare), if da_pagare > 0 { ARANCIO } else { VERDE }, false),
+            ("Ritenute da versare", format_eur(rit_aperta), if rit_aperta > 0 { ARANCIO } else { VERDE }, false),
+        ],
+    );
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.selectable_value(&mut st.f_filtro, 0, "Tutte");
+        ui.selectable_value(&mut st.f_filtro, 1, "Da pagare");
+        ui.selectable_value(&mut st.f_filtro, 2, "Pagate");
+    });
+    egui::Grid::new("t_fatt").striped(true).num_columns(11).show(ui, |ui| {
+        for h in ["Prot.", "Data", "Fornitore", "N.", "Imponibile", "IVA", "Ritenuta", "Netto", "Stato", "Allegati", "Azioni"] {
             ui.strong(h);
         }
         ui.end_row();
-        for f in c.db.elenco_fatture(c.cond, Some(es)).unwrap_or_default() {
+        for f in tutte.iter().filter(|f| match st.f_filtro { 1 => f.stato == "da_pagare", 2 => f.stato == "pagata", _ => true }).cloned() {
+            ui.label(RichText::new(format!("G{}", f.id)).family(tema::grassetto_famiglia()));
             ui.label(data_it(&f.data));
             ui.label(&f.fornitore);
             ui.label(&f.numero);

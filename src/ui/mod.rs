@@ -87,6 +87,8 @@ pub enum AzioneApp {
     /// Imposta condominio ed esercizio di lavoro.
     Contesto(i64, Option<i64>),
     Vai(Sezione, Option<usize>),
+    /// Apre i versamenti del condòmino indicato.
+    Versamenti(i64),
     /// Apre il condominio scelto e ne mostra la scheda.
     ApriScheda(i64),
     Nuovo,
@@ -1058,6 +1060,10 @@ impl eframe::App for App {
             Some(AzioneApp::Demo) => self.crea_demo(),
             Some(AzioneApp::Guida) => self.guida = true,
             Some(AzioneApp::Vai(s, t)) => self.vai(s, t),
+            Some(AzioneApp::Versamenti(pid)) => {
+                self.vai(Sezione::Incassi, Some(0));
+                self.st.incassi.apri_persona(pid);
+            }
             Some(AzioneApp::ApriScheda(id)) => {
                 self.cond = Some(id);
                 self.scegli_esercizio_predefinito();

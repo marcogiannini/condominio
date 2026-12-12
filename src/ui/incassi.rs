@@ -35,6 +35,9 @@ pub struct Stato {
     avvisi_stato: Option<&'static str>,
     multi_piano: Option<i64>,
     multi_rata: i64,
+    guidata: bool,
+    passo: usize,
+    ricevuta: usize,
 }
 
 #[derive(Clone, Default)]
@@ -80,6 +83,9 @@ impl Default for Stato {
             avvisi_stato: Some("emesso"),
             multi_piano: None,
             multi_rata: 1,
+            guidata: false,
+            passo: 0,
+            ricevuta: 0,
         }
     }
 }
@@ -100,13 +106,19 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         st.conto = conti.first().map(|x| x.0);
     }
     ui.horizontal(|ui| {
-        let mut modo = if st.per_avviso { 2 } else if st.multipla { 1 } else { 0 };
+        let mut modo = if st.per_avviso { 3 } else if st.multipla { 2 } else if st.guidata { 1 } else { 0 };
         ui.selectable_value(&mut modo, 0, "Un condòmino");
-        ui.selectable_value(&mut modo, 1, "Più versamenti insieme");
-        ui.selectable_value(&mut modo, 2, "Per numero di avviso");
-        st.multipla = modo == 1;
-        st.per_avviso = modo == 2;
+        ui.selectable_value(&mut modo, 1, "Registrazione guidata");
+        ui.selectable_value(&mut modo, 2, "Più versamenti insieme");
+        ui.selectable_value(&mut modo, 3, "Per numero di avviso");
+        st.guidata = modo == 1;
+        st.multipla = modo == 2;
+        st.per_avviso = modo == 3;
     });
+    if st.guidata {
+        guidata(c, st, ui, &persone, &conti);
+        return;
+    }
     if st.per_avviso {
         per_avviso(c, st, ui, &conti);
         return;
@@ -141,15 +153,16 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             }
         }
     }
-    ui.horizontal_wrapped(|ui| {
-        ui.label(format!("Dovuto: {}", format_eur(sit.dovuto)));
-        ui.separator();
-        ui.label(format!("Versato: {}", format_eur(sit.versato)));
-        ui.separator();
-        ui.label(RichText::new(format!("Residuo: {}", format_eur(sit.residuo))).strong().family(tema::grassetto_famiglia()).color(if sit.residuo > 0 { ARANCIO } else { VERDE }));
-        ui.separator();
-        ui.label(RichText::new(format!("Salvadanaio: {}", format_eur(sit.salvadanaio))).strong().family(tema::grassetto_famiglia()));
-    });
+    elenco::riga_kpi(
+        ui,
+        &[
+            ("Dovuto", format_eur(sit.dovuto), pal().testo, false),
+            ("Versato", format_eur(sit.versato), VERDE, false),
+            ("Residuo da versare", format_eur(sit.residuo), if sit.residuo > 0 { ARANCIO } else { VERDE }, false),
+            ("Salvadanaio (credito)", format_eur(sit.salvadanaio), pal().testo, false),
+        ],
+    );
+    ui.add_space(4.0);
     ui.separator();
     ui.horizontal(|ui| {
         if c.schede {
@@ -385,6 +398,45 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
         }
     }
 
+    ui.add_space(4.0);
+    // movimenti che verranno generati
+    {
+        let mut gen: Vec<(String, Cents)> = vec![];
+        if st.manuale {
+            for (rid, x) in distribuzione.as_ref().map(|v| v.as_slice()).unwrap_or(&[]) {
+                if let Some(r) = aperte.iter().find(|r| r.rata_id == *rid) {
+                    gen.push((format!("Versamento rata · {} n. {}", r.piano, r.numero), *x));
+                }
+            }
+        } else {
+            for (r, a) in &imp.capitale {
+                gen.push((format!("Versamento rata · {} n. {}", r.piano, r.numero), *a));
+            }
+        }
+        if !gen.is_empty() {
+            elenco::riquadro(ui, |ui| {
+                ui.label(RichText::new("Movimenti che verranno generati").family(tema::grassetto_famiglia()));
+                for (d, x) in &gen {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(&st.data).color(pal().muto));
+                        ui.label(d);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(format!("+{}", format_eur(*x))));
+                    });
+                }
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Totale incassato").family(tema::grassetto_famiglia()));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(RichText::new(format!("+{}", format_eur(gen.iter().map(|x| x.1).sum()))).family(tema::grassetto_famiglia())));
+                });
+            });
+        }
+    }
+    ui.horizontal(|ui| {
+        ui.label("Ricevuta da stampare");
+        ui.selectable_value(&mut st.ricevuta, 0, "Nessuna");
+        ui.selectable_value(&mut st.ricevuta, 1, "Singola");
+        ui.selectable_value(&mut st.ricevuta, 2, "Doppia copia");
+    });
     ui.add_space(6.0);
     if elenco::primario(ui, "Registra incasso") {
         match data_iso(&st.data) {
@@ -414,7 +466,13 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
                     return;
                 }
                 let r = c.db.registra_incasso(&n);
-                if c.esito(r, "Incasso registrato").is_some() {
+                if let Some(id) = c.esito(r, "Incasso registrato") {
+                    if st.ricevuta > 0 {
+                        match c.db.html_ricevuta_incasso(id) {
+                            Ok(h) => apri_html(c, "ricevuta", &h),
+                            Err(e) => c.err(e),
+                        }
+                    }
                     st.rif_pagamento.clear();
                     st.rif_documento.clear();
                     st.competenza.clear();
@@ -430,12 +488,13 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
 
 fn storico(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64) {
     let cont_all = c.db.conta_allegati(c.cond, "incasso").unwrap_or_default();
-    egui::Grid::new("t_storico").striped(true).num_columns(11).show(ui, |ui| {
-        for h in ["Data", "Metodo", "Versato", "Da Salvadanaio", "Capitale", "Spese e interessi", "Eccedenza", "Stato", "Allegati", "", ""] {
+    egui::Grid::new("t_storico").striped(true).num_columns(12).show(ui, |ui| {
+        for h in ["Prot.", "Data", "Metodo", "Versato", "Da Salvadanaio", "Capitale", "Spese e interessi", "Eccedenza", "Stato", "Allegati", "", ""] {
             ui.strong(h);
         }
         ui.end_row();
         for i in c.db.elenco_incassi(c.cond, Some(pers)).unwrap_or_default() {
+            ui.label(RichText::new(format!("R{}", i.id)).family(tema::grassetto_famiglia()));
             ui.label(data_it(&i.data));
             ui.label(&i.metodo);
             ui.label(format_eur(i.importo));
@@ -496,6 +555,21 @@ fn estratto(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, nome: &str) {
 impl Stato {
     pub fn imposta_tab(&mut self, t: usize) {
         self.tab = t;
+    }
+    /// Mostra i versamenti di un condòmino (modo «Un condòmino», scheda di registrazione).
+    pub fn apri_persona(&mut self, id: i64) {
+        self.multipla = false;
+        self.per_avviso = false;
+        self.guidata = false;
+        self.tab = 0;
+        if self.persona != Some(id) {
+            self.persona = Some(id);
+            self.unita = None;
+            self.piano = None;
+            self.per_rata.clear();
+            self.importo.clear();
+            self.usa.clear();
+        }
     }
     pub fn persona_prova(&mut self, id: i64) {
         self.persona = Some(id);
@@ -744,6 +818,152 @@ fn per_avviso(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)])
         if let Some(i) = e.clic.or(e.doppio) {
             st.avviso_testo = avvisi[i].numero.to_string();
             st.avviso_trovato = Some(Ok(avvisi[i].clone()));
+        }
+    });
+}
+
+/// Registrazione guidata: una domanda per schermata (chi paga, quali rate, come, conferma).
+fn guidata(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)], conti: &[(i64, String)]) {
+    elenco::passi(ui, &["Chi paga", "Rate", "Pagamento", "Conferma"], st.passo);
+    ui.add_space(6.0);
+    let pers = st.persona;
+    let aperte = pers.map(|p| c.db.rate_aperte(c.cond, p).unwrap_or_default()).unwrap_or_default();
+    let tot_sel: Cents = aperte.iter().filter_map(|r| st.per_rata.get(&r.rata_id).and_then(|t| parse_eur(t))).filter(|x| *x > 0).sum();
+    elenco::riquadro(ui, |ui| match st.passo {
+        0 => {
+            ui.label(RichText::new("Chi sta pagando?").size(19.0).family(tema::grassetto_famiglia()));
+            ui.add_space(4.0);
+            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                for (id, n) in persone {
+                    if ui.selectable_label(st.persona == Some(*id), n).clicked() {
+                        st.persona = Some(*id);
+                        st.per_rata.clear();
+                        st.importo.clear();
+                        st.unita = None;
+                        st.piano = None;
+                    }
+                }
+            });
+        }
+        1 => {
+            ui.label(RichText::new("Quali rate sta pagando?").size(19.0).family(tema::grassetto_famiglia()));
+            ui.label(RichText::new("Spunta le rate: l'importo si compila da solo.").color(pal().muto));
+            egui::Grid::new("g_guid").striped(true).num_columns(5).show(ui, |ui| {
+                for h in ["", "Piano", "Rata", "Scadenza", "Residuo"] {
+                    ui.strong(h);
+                }
+                ui.end_row();
+                for r in &aperte {
+                    let mut sel = st.per_rata.contains_key(&r.rata_id);
+                    if ui.checkbox(&mut sel, "").changed() {
+                        if sel {
+                            st.per_rata.insert(r.rata_id, format_eur(r.residuo()).trim_end_matches(" €").to_string());
+                        } else {
+                            st.per_rata.remove(&r.rata_id);
+                        }
+                        let t: Cents = aperte.iter().filter_map(|x| st.per_rata.get(&x.rata_id).and_then(|t| parse_eur(t))).sum();
+                        st.importo = if t > 0 { format_eur(t).trim_end_matches(" €").to_string() } else { String::new() };
+                    }
+                    ui.label(&r.piano);
+                    ui.label(r.numero.to_string());
+                    ui.label(data_it(&r.scadenza));
+                    ui.label(format_eur(r.residuo()));
+                    ui.end_row();
+                }
+            });
+            if aperte.is_empty() {
+                ui.label("Questo condòmino non ha rate aperte.");
+            }
+            ui.label(RichText::new(format!("Selezionato: {}", format_eur(tot_sel))).family(tema::grassetto_famiglia()));
+        }
+        2 => {
+            ui.label(RichText::new("Come ha pagato?").size(19.0).family(tema::grassetto_famiglia()));
+            ui.horizontal(|ui| {
+                for (v, n) in [("bollettino", "Bollettino"), ("bonifico", "Bonifico"), ("contanti", "Contanti"), ("assegno", "Assegno"), ("pagoPA", "pagoPA")] {
+                    if ui.selectable_label(st.metodo == v, n).clicked() {
+                        st.metodo = v.to_string();
+                    }
+                }
+            });
+            egui::Grid::new("g_guid2").num_columns(2).show(ui, |ui| {
+                campo(ui, "Importo versato (€)", &mut st.importo);
+                campo(ui, "Data pagamento (GG/MM/AAAA)", &mut st.data);
+                ui.label("Conto corrente");
+                scegli(ui, "gu_cc", &mut st.conto, conti, "");
+                ui.end_row();
+                campo(ui, "Riferimento del pagamento", &mut st.rif_pagamento);
+                campo(ui, "Riferimento documento", &mut st.rif_documento);
+            });
+            ui.horizontal(|ui| {
+                ui.label("Ricevuta");
+                ui.selectable_value(&mut st.ricevuta, 0, "Nessuna");
+                ui.selectable_value(&mut st.ricevuta, 1, "Singola");
+                ui.selectable_value(&mut st.ricevuta, 2, "Doppia copia");
+            });
+        }
+        _ => {
+            let nome = persone.iter().find(|x| Some(x.0) == st.persona).map(|x| x.1.clone()).unwrap_or_default();
+            let importo = parse_eur(&st.importo).unwrap_or(0);
+            ui.label(RichText::new("Riepilogo").size(19.0).family(tema::grassetto_famiglia()));
+            for (k, v) in [("Condòmino", nome), ("Rate", format!("{} selezionate", st.per_rata.len())), ("Metodo", st.metodo.clone()), ("Data", st.data.clone()), ("Importo", format_eur(importo))] {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(k).color(pal().muto));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(RichText::new(v).family(tema::grassetto_famiglia())));
+                });
+            }
+            if importo != tot_sel && tot_sel > 0 {
+                ui.colored_label(ARANCIO, format!("L'importo ({}) è diverso dalle rate selezionate ({}): la differenza va al Salvadanaio o resta da versare.", format_eur(importo), format_eur(tot_sel)));
+            }
+        }
+    });
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        if st.passo > 0 && ui.button("← Indietro").clicked() {
+            st.passo -= 1;
+        }
+        let pronto = match st.passo {
+            0 => st.persona.is_some(),
+            1 => !st.per_rata.is_empty(),
+            2 => parse_eur(&st.importo).map(|x| x > 0).unwrap_or(false) && data_iso(&st.data).is_some(),
+            _ => true,
+        };
+        if st.passo < 3 {
+            if ui.add_enabled(pronto, egui::Button::new("Avanti →")).clicked() {
+                st.passo += 1;
+            }
+        } else if elenco::primario(ui, "Conferma versamento") {
+            let (Some(pers), Some(d), Some(importo)) = (st.persona, data_iso(&st.data), parse_eur(&st.importo)) else {
+                c.errore("Controlla data e importo");
+                return;
+            };
+            let distribuzione: Vec<(i64, Cents)> = aperte.iter().filter_map(|r| st.per_rata.get(&r.rata_id).and_then(|t| parse_eur(t)).filter(|x| *x > 0).map(|x| (r.rata_id, x))).collect();
+            let n = NuovoIncasso {
+                condominio_id: c.cond,
+                persona_id: pers,
+                conto_corrente_id: st.conto,
+                data: d,
+                importo,
+                distribuzione: Some(distribuzione),
+                metodo: st.metodo.clone(),
+                rif_pagamento: st.rif_pagamento.clone(),
+                rif_documento: st.rif_documento.clone(),
+                imputa_accessori: st.accessori,
+                ..Default::default()
+            };
+            let r = c.db.registra_incasso(&n);
+            if let Some(id) = c.esito(r, "Versamento registrato") {
+                if st.ricevuta > 0 {
+                    match c.db.html_ricevuta_incasso(id) {
+                        Ok(h) => apri_html(c, "ricevuta", &h),
+                        Err(e) => c.err(e),
+                    }
+                }
+                st.per_rata.clear();
+                st.importo.clear();
+                st.rif_pagamento.clear();
+                st.rif_documento.clear();
+                st.passo = 0;
+            }
         }
     });
 }
