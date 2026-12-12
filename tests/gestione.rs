@@ -461,3 +461,27 @@ fn calcolo_fattura_con_ritenuta() {
         assert_eq!(calcola_fattura(Netto, netto, 22.0, 4.0, 0, 0, false).netto, netto);
     }
 }
+
+#[test]
+fn piu_aliquote_iva_e_versamento_ritenuta_con_interessi() {
+    use condominio::fornitori::calcola_fattura_multi;
+    // 100 € al 22% e 50 € al 10%, ritenuta 20%
+    let r = calcola_fattura_multi(&[(22.0, 10_000), (10.0, 5_000)], 20.0, 0, 0, false);
+    assert_eq!((r.imponibile, r.iva, r.totale, r.ritenuta, r.netto), (15_000, 2_700, 17_700, 3_000, 14_700));
+
+    let s = scenario();
+    let forn = s.db.salva_fornitore(&Fornitore { condominio_id: s.cond, ragione_sociale: "Prof".into(), regime_ritenuta: "professionista20".into(), ..Default::default() }).unwrap();
+    let n = NuovaFattura { condominio_id: s.cond, esercizio_id: s.es, fornitore_id: forn, voce_id: Some(s.voce), numero: "P1".into(), data: "2026-03-01".into(), descrizione: "parcella".into(), imponibile: 10_000, iva: 2_200 };
+    let id = s.db.registra_fattura(&n).unwrap();
+    // non si versa la ritenuta di una fattura non ancora pagata
+    assert!(s.db.versa_ritenuta_fattura(id, "2026-04-16", s.cc, 0, 0, "").is_err());
+    s.db.paga_fattura(id, "2026-03-05", s.cc).unwrap();
+    s.db.imposta_dati_fiscali(id, "1040", "03/2026", "A", 0, 0).unwrap();
+    let prima: Cents = s.db.elenco_movimenti(s.cond, Some(s.cc), None, None).unwrap().iter().filter(|m| !m.stornato).map(|m| m.importo).sum();
+    s.db.versa_ritenuta_fattura(id, "2026-04-16", s.cc, 25, 100, "F24 n. 1").unwrap();
+    let dopo: Cents = s.db.elenco_movimenti(s.cond, Some(s.cc), None, None).unwrap().iter().filter(|m| !m.stornato).map(|m| m.importo).sum();
+    // ritenuta 20% di 100,00 = 20,00 + interessi 0,25 + differenza 1,00
+    assert_eq!(prima - dopo, 2_000 + 25 + 100);
+    // già versata: non si può versare due volte
+    assert!(s.db.versa_ritenuta_fattura(id, "2026-04-16", s.cc, 0, 0, "").is_err());
+}

@@ -37,6 +37,18 @@ pub struct Stato {
     m_rperc: String,
     m_cassa: String,
     m_esenti: String,
+    m_multi: bool,
+    m_righe: Vec<(String, String)>,
+    m_rit_pagata: bool,
+    m_rit_data: String,
+    m_rit_int: String,
+    m_rit_diff: String,
+    m_rit_rif: String,
+    m_rit_cc: Option<i64>,
+    m_tab_rit: usize,
+    m_cod_trib: String,
+    m_periodo: String,
+    m_causale: String,
     cache: Cache<Vec<Movimento>>,
     sel: Option<usize>,
     nuovo: bool,
@@ -77,6 +89,18 @@ impl Default for Stato {
             m_rperc: "20".into(),
             m_cassa: String::new(),
             m_esenti: String::new(),
+            m_multi: false,
+            m_righe: vec![("22".into(), String::new()), ("10".into(), String::new()), ("4".into(), String::new())],
+            m_rit_pagata: false,
+            m_rit_data: data_it(&oggi_iso()),
+            m_rit_int: String::new(),
+            m_rit_diff: String::new(),
+            m_rit_rif: String::new(),
+            m_rit_cc: None,
+            m_tab_rit: 0,
+            m_cod_trib: String::new(),
+            m_periodo: String::new(),
+            m_causale: String::new(),
             cache: Cache::default(),
             sel: None,
             all: Default::default(),
@@ -352,10 +376,35 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                                 campo(ui, "Redditi esenti, es. spese anticipate (€)", &mut st.m_esenti);
                             });
                         });
+                        ui.checkbox(&mut st.m_multi, "In fattura vengono applicate più aliquote IVA");
+                        if st.m_multi && !st.m_agev {
+                            egui::Grid::new("g_multi").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                                ui.strong("Aliquota IVA");
+                                ui.strong("Imponibile (€)");
+                                ui.end_row();
+                                for (i, (aliq, imp)) in st.m_righe.iter_mut().enumerate() {
+                                    egui::ComboBox::from_id_salt(("multi_iva", i)).selected_text(format!("{}%", aliq)).show_ui(ui, |ui| {
+                                        for v in ["0", "4", "5", "10", "22"] {
+                                            ui.selectable_value(aliq, v.to_string(), format!("{}%", v));
+                                        }
+                                    });
+                                    ui.add(egui::TextEdit::singleline(imp).desired_width(110.0));
+                                    ui.end_row();
+                                }
+                            });
+                            ui.label(RichText::new("Il totale del documento si ricava dalle righe: l'importo indicato sopra non viene usato.").small().color(pal().muto));
+                        }
                         let iva: f64 = st.m_iva.replace(',', ".").trim().parse().unwrap_or(22.0);
                         let rp: f64 = st.m_rperc.replace(',', ".").trim().parse().unwrap_or(0.0);
                         let base = if st.m_base_netto { crate::fornitori::BaseCalcolo::Netto } else { crate::fornitori::BaseCalcolo::Totale };
-                        let r = crate::fornitori::calcola_fattura(base, importo, iva, rp, parse_eur(&st.m_cassa).unwrap_or(0), parse_eur(&st.m_esenti).unwrap_or(0), st.m_agev);
+                        let cassa = parse_eur(&st.m_cassa).unwrap_or(0);
+                        let esenti = parse_eur(&st.m_esenti).unwrap_or(0);
+                        let r = if st.m_multi {
+                            let righe: Vec<(f64, Cents)> = st.m_righe.iter().filter_map(|(a, i)| parse_eur(i).filter(|x| *x > 0).map(|x| (a.parse::<f64>().unwrap_or(0.0), x))).collect();
+                            crate::fornitori::calcola_fattura_multi(&righe, rp, cassa, esenti, st.m_agev)
+                        } else {
+                            crate::fornitori::calcola_fattura(base, importo, iva, rp, cassa, esenti, st.m_agev)
+                        };
                         ui.separator();
                         for (k, v) in [("Totale documento", r.totale), ("Imponibile IVA", r.imponibile), ("IVA", r.iva), ("Base della ritenuta", r.base_ritenuta), ("Ritenuta d'acconto (da versare all'Erario)", r.ritenuta), ("Netto a pagare al fornitore", r.netto)] {
                             ui.horizontal(|ui| {
@@ -363,11 +412,60 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(RichText::new(format_eur(v)).family(tema::grassetto_famiglia())));
                             });
                         }
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.selectable_value(&mut st.m_tab_rit, 0, "Ritenuta d'acconto");
+                            ui.selectable_value(&mut st.m_tab_rit, 1, "Dati fiscali");
+                        });
+                        if st.m_tab_rit == 0 {
+                            let possibile = st.m_pagata && r.ritenuta > 0;
+                            ui.add_enabled(possibile, egui::Checkbox::new(&mut st.m_rit_pagata, "Ritenuta già versata con F24"));
+                            if !st.m_pagata {
+                                ui.label(RichText::new("Per versare la ritenuta la fattura deve risultare pagata; altrimenti resta nell'elenco F24 della sezione Fornitori.").small().color(pal().muto));
+                            }
+                            if possibile && st.m_rit_pagata {
+                                egui::Grid::new("g_rit_vers").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                                    campo(ui, "Data versamento", &mut st.m_rit_data);
+                                    ui.label("Ritenuta operata");
+                                    ui.label(RichText::new(format_eur(r.ritenuta)).family(tema::grassetto_famiglia()));
+                                    ui.end_row();
+                                    campo(ui, "Interessi (€)", &mut st.m_rit_int);
+                                    campo(ui, "Differenza di versamento (€)", &mut st.m_rit_diff);
+                                    ui.label("Risorsa");
+                                    if st.m_rit_cc.is_none() {
+                                        st.m_rit_cc = st.m_conto;
+                                    }
+                                    scegli(ui, "rit_cc", &mut st.m_rit_cc, &conti, "");
+                                    ui.end_row();
+                                    campo(ui, "Riferimento pagamento", &mut st.m_rit_rif);
+                                });
+                                let tot = r.ritenuta + parse_eur(&st.m_rit_int).unwrap_or(0) + parse_eur(&st.m_rit_diff).unwrap_or(0);
+                                ui.label(format!("Uscita totale F24: {}", format_eur(tot)));
+                            }
+                        } else {
+                            egui::Grid::new("g_dati_fisc").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                                ui.label("Codice tributo F24");
+                                egui::ComboBox::from_id_salt("cod_trib").selected_text(if st.m_cod_trib.is_empty() { "(secondo il regime del fornitore)".to_string() } else { st.m_cod_trib.clone() }).show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut st.m_cod_trib, String::new(), "(secondo il regime del fornitore)");
+                                    for (v, d) in [("1019", "1019 – ritenute 4% appalti (IRPEF)"), ("1020", "1020 – ritenute 4% appalti (IRES)"), ("1040", "1040 – lavoro autonomo")] {
+                                        ui.selectable_value(&mut st.m_cod_trib, v.to_string(), d);
+                                    }
+                                });
+                                ui.end_row();
+                                campo(ui, "Periodo di riferimento (MM/AAAA)", &mut st.m_periodo);
+                                campo(ui, "Causale della prestazione (CU)", &mut st.m_causale);
+                            });
+                            ui.label(RichText::new(format!("Cassa professionale {} · importi esenti {}: registrati con la fattura. Periodo vuoto = mese del pagamento.", format_eur(parse_eur(&st.m_cassa).unwrap_or(0)), format_eur(parse_eur(&st.m_esenti).unwrap_or(0)))).small().color(pal().muto));
+                        }
                         ui.label(RichText::new("La ritenuta va versata con F24 entro il 16 del mese successivo al pagamento.").small().color(pal().muto));
                         calc = Some(r);
                     });
                 }
             }
+            let importo = match &calc {
+                Some(r) if st.m_multi => r.totale,
+                _ => importo,
+            };
             if elenco::primario(ui, "Registra movimento") {
                 let voce = st.m_sotto.or(st.m_voce);
                 match (st.m_conto, data_iso(&st.m_data)) {
@@ -404,9 +502,19 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                             let reg = c.db.registra_fattura_con_ritenuta(&n, Some(r.ritenuta));
                             if let Some(id) = c.esito(reg, "Spesa registrata") {
                                 let _ = c.db.imposta_competenza_fattura(id, &comp);
+                                let periodo = if st.m_periodo.trim().is_empty() { data_pag.get(5..7).map(|m| format!("{}/{}", m, &data_pag[0..4])).unwrap_or_default() } else { st.m_periodo.trim().to_string() };
+                                let _ = c.db.imposta_dati_fiscali(id, &st.m_cod_trib, &periodo, st.m_causale.trim(), parse_eur(&st.m_cassa).unwrap_or(0), parse_eur(&st.m_esenti).unwrap_or(0));
                                 if st.m_pagata {
                                     let p = c.db.paga_fattura(id, &data_pag, cc);
-                                    c.esito(p, "Spesa pagata");
+                                    if c.esito(p, "Spesa pagata").is_some() && st.m_rit && st.m_rit_pagata && r.ritenuta > 0 {
+                                        match data_iso(&st.m_rit_data) {
+                                            Some(dv) => {
+                                                let v = c.db.versa_ritenuta_fattura(id, &dv, st.m_rit_cc.unwrap_or(cc), parse_eur(&st.m_rit_int).unwrap_or(0), parse_eur(&st.m_rit_diff).unwrap_or(0), st.m_rit_rif.trim());
+                                                c.esito(v, "Ritenuta versata con F24");
+                                            }
+                                            None => c.errore("Spesa registrata, ma la data di versamento della ritenuta non è valida"),
+                                        }
+                                    }
                                 }
                                 st.m_descr.clear();
                                 st.m_importo.clear();
@@ -414,6 +522,11 @@ fn movimenti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                                 st.m_cassa.clear();
                                 st.m_esenti.clear();
                                 st.m_rit = false;
+                                st.m_rit_pagata = false;
+                                st.m_multi = false;
+                                for r in st.m_righe.iter_mut() {
+                                    r.1.clear();
+                                }
                                 st.nuovo = false;
                             }
                         } else {

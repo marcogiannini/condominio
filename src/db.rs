@@ -667,7 +667,18 @@ const SCHEMA_V9: &str = r#"
 ALTER TABLE fattura ADD COLUMN data_competenza TEXT;
 "#;
 
-pub const VERSIONE_SCHEMA: i64 = 9;
+const SCHEMA_V10: &str = r#"
+ALTER TABLE fattura ADD COLUMN codice_tributo TEXT NOT NULL DEFAULT '';
+ALTER TABLE fattura ADD COLUMN periodo_rif TEXT NOT NULL DEFAULT '';
+ALTER TABLE fattura ADD COLUMN causale_cu TEXT NOT NULL DEFAULT '';
+ALTER TABLE fattura ADD COLUMN cassa_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE fattura ADD COLUMN esenti_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE versamento_ritenute ADD COLUMN interessi_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE versamento_ritenute ADD COLUMN differenza_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE versamento_ritenute ADD COLUMN rif_pagamento TEXT NOT NULL DEFAULT '';
+"#;
+
+pub const VERSIONE_SCHEMA: i64 = 10;
 
 impl Db {
     pub fn apri(percorso: &Path, archivio_dir: &Path) -> Result<Db> {
@@ -707,7 +718,7 @@ impl Db {
     pub fn migra_a(&self, massima: i64) -> Result<()> {
         self.conn.execute_batch("PRAGMA foreign_keys=ON;")?;
         let v: i64 = self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5), (6, SCHEMA_V6), (7, crate::allegati::SCHEMA_V7), (8, SCHEMA_V8), (9, SCHEMA_V9)] {
+        for (versione, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5), (6, SCHEMA_V6), (7, crate::allegati::SCHEMA_V7), (8, SCHEMA_V8), (9, SCHEMA_V9), (10, SCHEMA_V10)] {
             if v >= versione || versione > massima {
                 continue;
             }

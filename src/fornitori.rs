@@ -134,6 +134,38 @@ pub fn calcola_fattura(base: BaseCalcolo, importo: Cents, iva_pc: f64, rit_pc: f
     }
 }
 
+/// Calcolo con più aliquote IVA nella stessa fattura: `righe` = (aliquota %, imponibile).
+pub fn calcola_fattura_multi(righe: &[(f64, Cents)], rit_pc: f64, cassa: Cents, esenti: Cents, agevolato: bool) -> CalcoloFattura {
+    let k = if agevolato { 0.0 } else { rit_pc.max(0.0) / 100.0 };
+    let mut imp: Cents = 0;
+    let mut iva: Cents = 0;
+    for (pc, i) in righe {
+        imp += *i;
+        if !agevolato {
+            iva += ((*i as f64) * pc.max(0.0) / 100.0).round() as Cents;
+        }
+    }
+    let base_rit = (imp - cassa).max(0);
+    let rit = ((base_rit as f64) * k).round() as Cents;
+    let totale = imp + iva + esenti;
+    CalcoloFattura { totale, imponibile: imp, iva, esenti, cassa, base_ritenuta: base_rit, ritenuta: rit, netto: totale - rit }
+}
+
+/// Codice tributo F24 della ritenuta in base al regime del fornitore.
+pub fn codice_tributo_regime(regime: &str, soggetto_ires: bool) -> &'static str {
+    match regime {
+        "appalti4" => {
+            if soggetto_ires {
+                "1020"
+            } else {
+                "1019"
+            }
+        }
+        "professionista20" => "1040",
+        _ => "",
+    }
+}
+
 fn scadenza_semestrale(d: NaiveDate) -> NaiveDate {
     if d.month() <= 6 {
         NaiveDate::from_ymd_opt(d.year(), 6, 30).unwrap()
@@ -296,6 +328,33 @@ impl Db {
         self.conn.query_row("SELECT id FROM esercizio WHERE condominio_id=?1 AND dal<=?2 AND al>=?2 ORDER BY dal DESC LIMIT 1", params![cond, data], |r| r.get(0)).ok()
     }
 
+    /// Dati fiscali della fattura: codice tributo F24, periodo di riferimento, causale, cassa professionale e importi esenti.
+    pub fn imposta_dati_fiscali(&self, fattura: i64, codice_tributo: &str, periodo: &str, causale: &str, cassa: Cents, esenti: Cents) -> Result<()> {
+        self.conn.execute(
+            "UPDATE fattura SET codice_tributo=?2,periodo_rif=?3,causale_cu=?4,cassa_cents=?5,esenti_cents=?6 WHERE id=?1",
+            params![fattura, codice_tributo, periodo, causale, cassa, esenti],
+        )?;
+        Ok(())
+    }
+
+    /// Versa subito con F24 la ritenuta di una fattura già pagata (anche con interessi e differenza di versamento).
+    pub fn versa_ritenuta_fattura(&self, fattura: i64, data: &str, conto_corrente: i64, interessi: Cents, differenza: Cents, rif: &str) -> Result<i64> {
+        let (cond, stato, rit, vers, cod, regime, ires): (i64, String, Cents, Option<i64>, String, String, i64) = self.conn.query_row(
+            "SELECT f.condominio_id,f.stato,f.ritenuta_cents,f.versamento_id,f.codice_tributo,fo.regime_ritenuta,fo.soggetto_ires FROM fattura f JOIN fornitore fo ON fo.id=f.fornitore_id WHERE f.id=?1",
+            [fattura],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+        )?;
+        if stato != "pagata" {
+            bail!("La ritenuta si versa dopo aver pagato la fattura");
+        }
+        if rit <= 0 || vers.is_some() {
+            bail!("Nessuna ritenuta da versare per questa fattura");
+        }
+        let codice = if cod.trim().is_empty() { codice_tributo_regime(&regime, ires != 0).to_string() } else { cod };
+        let g = GruppoRitenute { codice_tributo: codice, scadenza: data.to_string(), importo: rit, fatture: vec![fattura] };
+        self.versa_ritenute_ex(cond, &g, data, conto_corrente, interessi, differenza, rif)
+    }
+
     pub fn paga_fattura(&self, fattura: i64, data: &str, conto_corrente: i64) -> Result<()> {
         if parse_data(data).is_none() {
             bail!("Data di pagamento non valida");
@@ -409,13 +468,21 @@ impl Db {
 
     /// Versa un gruppo di ritenute con F24: Dare Erario c/ritenute / Avere Banca.
     pub fn versa_ritenute(&self, cond: i64, g: &GruppoRitenute, data: &str, conto_corrente: i64) -> Result<i64> {
+        self.versa_ritenute_ex(cond, g, data, conto_corrente, 0, 0, "")
+    }
+
+    /// Come `versa_ritenute`, con interessi e differenza di versamento (sanzioni, arrotondamenti) e riferimento del pagamento.
+    pub fn versa_ritenute_ex(&self, cond: i64, g: &GruppoRitenute, data: &str, conto_corrente: i64, interessi: Cents, differenza: Cents, rif: &str) -> Result<i64> {
+        if interessi < 0 || differenza < 0 {
+            bail!("Interessi e differenza non possono essere negativi");
+        }
         if parse_data(data).is_none() {
             bail!("Data di versamento non valida");
         }
         self.atomico(|db| {
             db.conn.execute(
-                "INSERT INTO versamento_ritenute(condominio_id,data,codice_tributo,importo_cents,conto_corrente_id) VALUES(?1,?2,?3,?4,?5)",
-                params![cond, data, g.codice_tributo, g.importo, conto_corrente],
+                "INSERT INTO versamento_ritenute(condominio_id,data,codice_tributo,importo_cents,conto_corrente_id,interessi_cents,differenza_cents,rif_pagamento) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+                params![cond, data, g.codice_tributo, g.importo, conto_corrente, interessi, differenza, rif],
             )?;
             let vid = db.conn.last_insert_rowid();
             let mov = db.registra_movimento(
@@ -423,7 +490,7 @@ impl Db {
                 conto_corrente,
                 data,
                 &format!("Versamento F24 ritenute – cod. {}", g.codice_tributo),
-                -g.importo,
+                -(g.importo + interessi + differenza),
                 "f24",
                 Some(vid),
             )?;
