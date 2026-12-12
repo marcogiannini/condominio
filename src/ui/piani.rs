@@ -32,7 +32,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         st.cadenza = "3".into();
     }
     elenco::riquadro(ui, |ui| {
-        ui.label(RichText::new("Nuovo piano rate").strong());
+        ui.label(RichText::new("Nuovo piano rate").strong().family(tema::grassetto_famiglia()));
         egui::Grid::new("g_piano").num_columns(2).show(ui, |ui| {
             campo(ui, "Nome *", &mut st.nome);
             ui.label("Tipo");
@@ -90,7 +90,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 
     let Some(p) = st.sel.and_then(|s| piani.iter().find(|p| p.id == s)).cloned() else { return };
     ui.separator();
-    ui.label(RichText::new(format!("Piano «{}» – {}", p.nome, p.stato)).size(16.0).strong());
+    ui.label(RichText::new(format!("Piano «{}» – {}", p.nome, p.stato)).size(16.0).strong().family(tema::grassetto_famiglia()));
 
     // delibera collegata
     let del_txt = p.delibera_id.and_then(|d| delibere.iter().find(|x| x.0 == d)).map(|x| x.1.clone());
@@ -120,7 +120,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             .filter(|v| !voci_es.iter().any(|f| f.parent_id == Some(v.id)))
             .map(|v| (v.id, format!("{} {} ({})", v.codice, v.descrizione, format_eur(v.importo_cents))))
             .collect();
-        ui.label(RichText::new("Voci di spesa del piano").strong());
+        ui.label(RichText::new("Voci di spesa del piano").strong().family(tema::grassetto_famiglia()));
         ui.horizontal(|ui| {
             let prima = st.voce;
             scegli(ui, "pv_voce", &mut st.voce, &foglie, "");
@@ -149,7 +149,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 }
             });
         }
-        ui.label(RichText::new(format!("Totale piano: {}", format_eur(c.db.totale_piano(p.id).unwrap_or(0)))).strong());
+        ui.label(RichText::new(format!("Totale piano: {}", format_eur(c.db.totale_piano(p.id).unwrap_or(0)))).strong().family(tema::grassetto_famiglia()));
 
         ui.horizontal(|ui| {
             if ui.button("Mostra anteprima del riparto").clicked() {

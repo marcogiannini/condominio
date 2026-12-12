@@ -163,7 +163,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         schede(ui, &mut st.tab, &["Impostazioni", "Movimenti"]);
         ui.add_space(8.0);
         if st.tab == 0 {
-            ui.label(RichText::new(if st.form.id == 0 { "Nuova voce di spesa" } else { "Voce di spesa" }).strong());
+            ui.label(RichText::new(if st.form.id == 0 { "Nuova voce di spesa" } else { "Voce di spesa" }).strong().family(tema::grassetto_famiglia()));
             let candidati: Vec<(i64, String)> = lista.iter().filter(|v| v.id != st.form.id).map(|v| (v.id, format!("{} {}", v.codice, v.descrizione))).collect();
             grid_scheda("g_voce").show(ui, |ui| {
                 ui.label("Capitolo");

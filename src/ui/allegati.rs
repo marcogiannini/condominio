@@ -100,7 +100,7 @@ pub fn pannello(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, ammessi: &[&str]) {
     riquadro(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("📎 Allegati – {titolo}")).strong().size(15.0));
+            ui.label(RichText::new(format!("📎 Allegati – {titolo}")).strong().family(tema::grassetto_famiglia()).size(15.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button("Chiudi").clicked() {
                     chiudi = true;
@@ -114,7 +114,7 @@ pub fn pannello(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, ammessi: &[&str]) {
         for a in &elenco {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(icona(a)).size(16.0));
-                ui.label(RichText::new(&a.nome_file).strong());
+                ui.label(RichText::new(&a.nome_file).strong().family(tema::grassetto_famiglia()));
                 ui.label(RichText::new(format!("{} · {} · {}{}", a.tipo, dimensione_leggibile(a.dimensione), a.creato_il, if a.origine == "scanner" { " · da scanner" } else { "" })).color(pal().muto).size(12.0));
                 if !a.note.is_empty() {
                     ui.label(RichText::new(format!("«{}»", a.note)).italics().size(12.0));
@@ -161,7 +161,7 @@ pub fn pannello(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, ammessi: &[&str]) {
         });
         if !st.pagine.is_empty() {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("📑 {} {} acquisite", st.pagine.len(), if st.pagine.len() == 1 { "pagina" } else { "pagine" })).strong());
+                ui.label(RichText::new(format!("📑 {} {} acquisite", st.pagine.len(), if st.pagine.len() == 1 { "pagina" } else { "pagine" })).strong().family(tema::grassetto_famiglia()));
                 if super::elenco::primario(ui, "Crea PDF e allega") {
                     crea_pdf = true;
                 }

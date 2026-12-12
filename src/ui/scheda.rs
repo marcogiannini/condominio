@@ -17,7 +17,7 @@ fn riquadro(ui: &mut Ui, f: impl FnOnce(&mut Ui)) {
 fn dato(ui: &mut Ui, etichetta: &str, valore: &str, grande: bool) {
     let p = pal();
     ui.label(RichText::new(etichetta).small().color(p.muto));
-    let mut t = RichText::new(if valore.is_empty() { "—" } else { valore }).strong();
+    let mut t = RichText::new(if valore.is_empty() { "—" } else { valore }).strong().family(tema::grassetto_famiglia());
     if grande {
         t = t.size(17.0);
     }
@@ -45,12 +45,12 @@ pub fn mostra(c: &mut Ctx, _st: &mut Stato, ui: &mut Ui) {
         ui.columns(2, |col| {
             col[0].vertical(|ui| {
                 ui.label(RichText::new("CONDOMINIO ATTIVO").small().color(Color32::WHITE));
-                ui.label(RichText::new(&k.nome).strong().size(28.0).color(Color32::WHITE));
+                ui.label(RichText::new(&k.nome).strong().family(tema::grassetto_famiglia()).size(28.0).color(Color32::WHITE));
                 ui.label(RichText::new(if indirizzo.is_empty() { "indirizzo non indicato" } else { &indirizzo }).color(Color32::WHITE));
             });
             col[1].with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
                 ui.label(RichText::new("Da incassare").small().color(Color32::WHITE));
-                ui.label(RichText::new(format_eur(da_incassare)).strong().size(26.0).color(Color32::WHITE));
+                ui.label(RichText::new(format_eur(da_incassare)).strong().family(tema::grassetto_famiglia()).size(26.0).color(Color32::WHITE));
             });
         });
     });
@@ -59,7 +59,7 @@ pub fn mostra(c: &mut Ctx, _st: &mut Stato, ui: &mut Ui) {
     ui.columns(2, |col| {
         riquadro(&mut col[0], |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Dati del condominio").strong().size(15.0));
+                ui.label(RichText::new("Dati del condominio").strong().family(tema::grassetto_famiglia()).size(15.0));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("Modifica").clicked() {
                         modifica = true;
@@ -75,7 +75,7 @@ pub fn mostra(c: &mut Ctx, _st: &mut Stato, ui: &mut Ui) {
             });
         });
         riquadro(&mut col[1], |ui| {
-            ui.label(RichText::new(if conti.len() > 1 { "Conti correnti" } else { "Conto corrente" }).strong().size(15.0));
+            ui.label(RichText::new(if conti.len() > 1 { "Conti correnti" } else { "Conto corrente" }).strong().family(tema::grassetto_famiglia()).size(15.0));
             ui.add_space(6.0);
             if conti.is_empty() {
                 ui.label(RichText::new("Nessun conto corrente registrato.").color(p.muto));
@@ -91,7 +91,7 @@ pub fn mostra(c: &mut Ctx, _st: &mut Stato, ui: &mut Ui) {
                     ui.add_space(30.0);
                     ui.vertical(|ui| {
                         ui.label(RichText::new("Saldo").small().color(p.muto));
-                        ui.label(RichText::new(format_eur(saldo)).strong().color(if saldo < 0 { p.rosso } else { p.testo }));
+                        ui.label(RichText::new(format_eur(saldo)).strong().family(tema::grassetto_famiglia()).color(if saldo < 0 { p.rosso } else { p.testo }));
                     });
                 });
             }
@@ -100,7 +100,7 @@ pub fn mostra(c: &mut Ctx, _st: &mut Stato, ui: &mut Ui) {
     ui.add_space(14.0);
 
     riquadro(ui, |ui| {
-        ui.label(RichText::new("Esercizi non ancora chiusi").strong().size(15.0));
+        ui.label(RichText::new("Esercizi non ancora chiusi").strong().family(tema::grassetto_famiglia()).size(15.0));
         ui.add_space(4.0);
         if aperti.is_empty() {
             ui.label(RichText::new("Tutti gli esercizi sono chiusi.").color(p.muto));
@@ -112,7 +112,7 @@ pub fn mostra(c: &mut Ctx, _st: &mut Stato, ui: &mut Ui) {
                 ui.vertical(|ui| {
                     ui.set_min_width(220.0);
                     let attivo = c.esercizio == Some(e.id);
-                    ui.label(RichText::new(format!("{}{}", e.nome, if attivo { "   (in uso)" } else { "" })).strong());
+                    ui.label(RichText::new(format!("{}{}", e.nome, if attivo { "   (in uso)" } else { "" })).strong().family(tema::grassetto_famiglia()));
                     ui.label(RichText::new(format!("{} – {}", data_it(&e.dal), data_it(&e.al))).small().color(p.muto));
                 });
                 let tipo = match e.tipo.as_str() {
@@ -123,13 +123,13 @@ pub fn mostra(c: &mut Ctx, _st: &mut Stato, ui: &mut Ui) {
                 ui.label(RichText::new(tipo).color(p.muto));
                 ui.add_space(20.0);
                 let (testo, col) = if scaduto { ("Da chiudere", p.ambra) } else { ("In corso", p.verde) };
-                ui.label(RichText::new(testo).strong().color(col));
+                ui.label(RichText::new(testo).strong().family(tema::grassetto_famiglia()).color(col));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Usa questo esercizio").clicked() {
                         apri_es = Some(e.id);
                     }
                     let tot = c.db.totale_preventivo(e.id).unwrap_or(0);
-                    ui.label(RichText::new(format_eur(tot)).strong());
+                    ui.label(RichText::new(format_eur(tot)).strong().family(tema::grassetto_famiglia()));
                     ui.label(RichText::new("preventivo").small().color(p.muto));
                 });
             });

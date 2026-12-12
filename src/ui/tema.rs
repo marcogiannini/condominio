@@ -199,10 +199,20 @@ pub fn logo(pt: &egui::Painter, r: egui::Rect) {
 pub fn installa_caratteri(ctx: &egui::Context) {
     let mut fd = egui::FontDefinitions::default();
     fd.font_data.insert("inter".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/Inter-Regular.otf")));
+    fd.font_data.insert("inter-bold".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/Inter-Bold.otf")));
     fd.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "inter".into());
+    // Famiglia «grassetto»: Inter Bold vero (con i caratteri predefiniti come ripiego per simboli ed emoji).
+    let mut grassetto = vec!["inter-bold".to_string()];
+    grassetto.extend(fd.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default().into_iter().filter(|n| n != "inter"));
+    fd.families.insert(grassetto_famiglia(), grassetto);
     ctx.set_fonts(fd);
 }
 
 /// Fattore di ingrandimento dei caratteri e dell'interfaccia (0,8 – 2,0), salvato nelle impostazioni.
 pub const ZOOM_MIN: f32 = 0.8;
 pub const ZOOM_MAX: f32 = 2.0;
+
+/// Famiglia di caratteri con il grassetto vero di Inter.
+pub fn grassetto_famiglia() -> egui::FontFamily {
+    egui::FontFamily::Name("grassetto".into())
+}

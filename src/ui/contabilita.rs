@@ -108,7 +108,7 @@ fn conti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.label(RichText::new("Per caricare il saldo di partenza registra un movimento manuale di entrata («Saldo iniziale»).").small());
     if elenco.len() >= 2 {
         ui.separator();
-        ui.label(RichText::new("Giroconto tra conti").strong());
+        ui.label(RichText::new("Giroconto tra conti").strong().family(tema::grassetto_famiglia()));
         let voci: Vec<(i64, String)> = elenco.iter().map(|(i, n, _)| (*i, n.clone())).collect();
         egui::Grid::new("g_giro").num_columns(2).show(ui, |ui| {
             ui.label("Da");

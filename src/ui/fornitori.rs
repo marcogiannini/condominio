@@ -365,7 +365,7 @@ fn ritenute(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, conti: &[(i64, String)]) {
     let versati = c.db.elenco_versamenti_f24(c.cond).unwrap_or_default();
     if !versati.is_empty() {
         ui.add_space(10.0);
-        ui.label(RichText::new("Versamenti F24 registrati").strong());
+        ui.label(RichText::new("Versamenti F24 registrati").strong().family(tema::grassetto_famiglia()));
         let cont_f24 = c.db.conta_allegati(c.cond, "f24").unwrap_or_default();
         egui::Grid::new("t_f24").striped(true).num_columns(4).show(ui, |ui| {
             for h in ["Data", "Codice tributo", "Importo", "Quietanza / allegati"] {

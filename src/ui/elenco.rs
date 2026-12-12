@@ -245,7 +245,7 @@ pub fn riquadro(ui: &mut Ui, f: impl FnOnce(&mut Ui)) {
 /// Pulsante dell'azione principale di un modulo.
 pub fn primario(ui: &mut Ui, t: &str) -> bool {
     let p = pal();
-    ui.add(egui::Button::new(RichText::new(t).strong().color(p.su_accento)).fill(p.accento).rounding(12.0).min_size(vec2(96.0, 32.0))).clicked()
+    ui.add(egui::Button::new(RichText::new(t).strong().family(tema::grassetto_famiglia()).color(p.su_accento)).fill(p.accento).rounding(12.0).min_size(vec2(96.0, 32.0))).clicked()
 }
 
 /// Pulsante piatto della barra delle azioni: icona colorata + testo.

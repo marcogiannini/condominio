@@ -44,7 +44,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
 
     ui.separator();
-    ui.label(RichText::new("Suddivisione sulle tabelle").strong());
+    ui.label(RichText::new("Suddivisione sulle tabelle").strong().family(tema::grassetto_famiglia()));
     let mut rimuovi: Option<usize> = None;
     for (i, (t, p)) in st.quote.iter_mut().enumerate() {
         ui.horizontal(|ui| {
@@ -87,7 +87,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
 
     ui.separator();
-    ui.label(RichText::new("Esclusioni e riduzioni per unità").strong());
+    ui.label(RichText::new("Esclusioni e riduzioni per unità").strong().family(tema::grassetto_famiglia()));
     let unita: Vec<(i64, String)> = c.db.elenco_unita(c.cond).unwrap_or_default().iter().map(|u| (u.id, u.etichetta())).collect();
     for r in c.db.elenco_riduzioni(voce).unwrap_or_default() {
         ui.horizontal(|ui| {
@@ -115,7 +115,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         }
     });
     ui.separator();
-    ui.label(RichText::new("Anteprima riparto dell'importo preventivato").strong());
+    ui.label(RichText::new("Anteprima riparto dell'importo preventivato").strong().family(tema::grassetto_famiglia()));
     let importo = c.db.elenco_voci(es).unwrap_or_default().iter().find(|v| v.id == voce).map(|v| v.importo_cents).unwrap_or(0);
     match c.db.riparto_voce(voce, importo) {
         Ok(v) => {

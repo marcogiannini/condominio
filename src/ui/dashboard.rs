@@ -11,7 +11,7 @@ fn riquadro(ui: &mut Ui, titolo: &str, valore: String, colore: Option<Color32>) 
         ui.set_min_width(190.0);
         ui.vertical(|ui| {
             ui.label(RichText::new(titolo).small());
-            let mut t = RichText::new(valore).size(20.0).strong();
+            let mut t = RichText::new(valore).size(20.0).strong().family(tema::grassetto_famiglia());
             if let Some(c) = colore {
                 t = t.color(c);
             }
@@ -44,7 +44,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 
     ui.add_space(10.0);
     ui.separator();
-    ui.label(RichText::new("Controlli di conformità").strong());
+    ui.label(RichText::new("Controlli di conformità").strong().family(tema::grassetto_famiglia()));
     let db = c.db;
     let cond = c.cond;
     let controlli = st.controlli.get(*c.rev, "", || db.controlli_conformita(cond).unwrap_or_default());
@@ -67,7 +67,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.add_space(10.0);
     ui.separator();
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Notifiche recenti").strong());
+        ui.label(RichText::new("Notifiche recenti").strong().family(tema::grassetto_famiglia()));
         if ui.button("Segna tutte come lette").clicked() {
             let r = c.db.segna_notifiche_lette(c.cond);
             c.esito(r, "Notifiche segnate come lette");
@@ -82,7 +82,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         if x.letta {
             ui.label(t);
         } else {
-            ui.label(RichText::new(t).strong());
+            ui.label(RichText::new(t).strong().family(tema::grassetto_famiglia()));
         }
     }
 }

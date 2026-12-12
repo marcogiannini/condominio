@@ -121,7 +121,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             ui.label(data_it(&d.data));
             ui.label(&d.tipo);
             ui.vertical(|ui| {
-                ui.label(RichText::new(&d.titolo).strong());
+                ui.label(RichText::new(&d.titolo).strong().family(tema::grassetto_famiglia()));
                 if !d.descrizione.is_empty() {
                     ui.label(RichText::new(&d.descrizione).small());
                 }
@@ -148,7 +148,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 
     ui.add_space(12.0);
     ui.separator();
-    ui.label(RichText::new("📎 Allegati contabili (ricevute di pagamento, fatture, F24)").strong().size(15.0));
+    ui.label(RichText::new("📎 Allegati contabili (ricevute di pagamento, fatture, F24)").strong().family(tema::grassetto_famiglia()).size(15.0));
     ui.label(RichText::new("Si aggiungono dalle schermate Fatture, Ritenute (F24), Versamenti rate e Movimenti con il pulsante 📎, da file o da scanner.").small().color(pal().muto));
     ui.horizontal(|ui| {
         ui.label("Tipo");

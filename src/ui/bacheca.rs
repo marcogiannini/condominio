@@ -76,7 +76,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("[{}]", x.tipo)).small());
-                ui.label(RichText::new(&x.titolo).strong());
+                ui.label(RichText::new(&x.titolo).strong().family(tema::grassetto_famiglia()));
                 if x.pubblicata {
                     ui.colored_label(VERDE, "pubblicata");
                 } else {

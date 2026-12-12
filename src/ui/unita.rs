@@ -149,7 +149,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, lista: &[Unita]) {
     ui.add_space(8.0);
     match st.tab {
         0 => {
-            ui.label(RichText::new(if st.form.id == 0 { "Nuova unità immobiliare" } else { "Unità" }).strong());
+            ui.label(RichText::new(if st.form.id == 0 { "Nuova unità immobiliare" } else { "Unità" }).strong().family(tema::grassetto_famiglia()));
             grid_scheda("g_unita").show(ui, |ui| {
                 campo_pieno(ui, "Scala", &mut st.form.scala);
                 campo_pieno(ui, "Piano", &mut st.form.piano);
@@ -172,14 +172,14 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, lista: &[Unita]) {
             }
             let Some(u) = st.sel.and_then(|id| lista.iter().find(|u| u.id == id)) else { return };
             ui.add_space(10.0);
-            ui.label(RichText::new("Anagrafiche dell'unità").strong());
+            ui.label(RichText::new("Anagrafiche dell'unità").strong().family(tema::grassetto_famiglia()));
             let tit = c.db.elenco_titolari(u.id).unwrap_or_default();
             if tit.is_empty() {
                 ui.label(RichText::new("Nessun titolare: aggiungi un soggetto qui sotto.").weak());
             }
             grid_scheda("t_tit").show(ui, |ui| {
                 for t in &tit {
-                    ui.label(RichText::new(&t.ruolo).color(pal().sel_fg).strong());
+                    ui.label(RichText::new(&t.ruolo).color(pal().sel_fg).strong().family(tema::grassetto_famiglia()));
                     ui.horizontal(|ui| {
                         ui.label(format!("{}  ({:.2}%){}", t.persona, t.quota_ppm as f64 / 10_000.0, if t.paga_spese { "" } else { " – non paga" }));
                         if mini(ui, "Rimuovi") {
@@ -234,7 +234,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, lista: &[Unita]) {
             for (pid, _) in paganti {
                 let nome = tit.iter().find(|t| t.persona_id == pid).map(|t| t.persona.clone()).unwrap_or_default();
                 if let Ok(s) = c.db.situazione_persona(c.cond, pid) {
-                    ui.label(RichText::new(nome).strong());
+                    ui.label(RichText::new(nome).strong().family(tema::grassetto_famiglia()));
                     grid_scheda(&format!("g_saldo_{}", pid)).show(ui, |ui| {
                         valore(ui, "Dovuto", &format_eur(s.dovuto));
                         valore(ui, "Versato", &format_eur(s.versato));

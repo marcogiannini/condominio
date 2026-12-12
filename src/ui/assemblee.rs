@@ -115,7 +115,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         return;
     };
     ui.horizontal(|ui| {
-        ui.label(RichText::new(format!("Assemblea {} del {}", a.tipo, data_it(&a.data_prima))).size(17.0).strong());
+        ui.label(RichText::new(format!("Assemblea {} del {}", a.tipo, data_it(&a.data_prima))).size(17.0).strong().family(tema::grassetto_famiglia()));
         ui.colored_label(colore_stato(&a.stato), &a.stato);
     });
     ui.horizontal(|ui| {
@@ -137,7 +137,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
 fn modulo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     let tabelle: Vec<(i64, String)> = c.db.elenco_tabelle(c.cond).unwrap_or_default().iter().map(|t| (t.id, format!("{} – {}", t.codice, t.nome))).collect();
     let esercizi: Vec<(i64, String)> = c.db.elenco_esercizi(c.cond).unwrap_or_default().iter().map(|e| (e.id, e.nome.clone())).collect();
-    ui.label(RichText::new(if st.form.id == 0 { "Nuova assemblea" } else { "Modifica assemblea" }).strong());
+    ui.label(RichText::new(if st.form.id == 0 { "Nuova assemblea" } else { "Modifica assemblea" }).strong().family(tema::grassetto_famiglia()));
     egui::Grid::new("g_ass").num_columns(2).show(ui, |ui| {
         ui.label("Tipo");
         scegli_str(ui, "ass_tipo", &mut st.form.tipo, &["ordinaria", "straordinaria"]);
@@ -245,7 +245,7 @@ fn odg(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
     for p in c.db.elenco_punti(a.id).unwrap_or_default() {
         elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("{}. {}", p.numero, p.titolo)).strong());
+                ui.label(RichText::new(format!("{}. {}", p.numero, p.titolo)).strong().family(tema::grassetto_famiglia()));
                 ui.label(format!("· maggioranza {}", nome_magg(&p.maggioranza)));
                 if p.delibera_id.is_some() {
                     ui.colored_label(VERDE, "deliberato");
@@ -270,7 +270,7 @@ fn odg(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
         return;
     }
     ui.separator();
-    ui.label(RichText::new(if st.punto.id == 0 { "Nuovo punto" } else { "Modifica punto" }).strong());
+    ui.label(RichText::new(if st.punto.id == 0 { "Nuovo punto" } else { "Modifica punto" }).strong().family(tema::grassetto_famiglia()));
     egui::Grid::new("g_punto").num_columns(2).show(ui, |ui| {
         campo(ui, "Titolo *", &mut st.punto.titolo);
         campo_lungo(ui, "Descrizione", &mut st.punto.descrizione, 3);
@@ -339,7 +339,7 @@ fn convocazione(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
     }
     // prova degli invii
     ui.separator();
-    ui.label(RichText::new("Invio dell'avviso agli aventi diritto").strong());
+    ui.label(RichText::new("Invio dell'avviso agli aventi diritto").strong().family(tema::grassetto_famiglia()));
     let dest = c.db.destinatari_assemblea(a.id).unwrap_or_default();
     let invii = c.db.invii_assemblea(a.id).unwrap_or_default();
     let bloccato = a.stato == "verbalizzata";
@@ -453,7 +453,7 @@ fn presenze(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, a: &Assemblea) {
     });
     if a.stato == "convocata" {
         ui.separator();
-        ui.label(RichText::new("Apri l'assemblea").strong());
+        ui.label(RichText::new("Apri l'assemblea").strong().family(tema::grassetto_famiglia()));
         ui.horizontal(|ui| {
             ui.label("Convocazione");
             ui.selectable_value(&mut st.conv, 1, "1ª");

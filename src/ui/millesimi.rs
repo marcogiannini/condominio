@@ -107,7 +107,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 ui.label("Seleziona una tabella oppure creane una nuova (pulsante Nuovo).");
                 return;
             };
-            ui.label(RichText::new(format!("Tab. {} - {}", t.codice, t.nome)).strong().size(14.0));
+            ui.label(RichText::new(format!("Tab. {} - {}", t.codice, t.nome)).strong().family(tema::grassetto_famiglia()).size(14.0));
             ui.add_space(4.0);
             egui::Grid::new("g_mill").striped(true).num_columns(3).spacing([10.0, 4.0]).show(ui, |ui| {
                 ui.strong("Unità");
@@ -150,7 +150,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 }
             }
         } else {
-            ui.label(RichText::new(if st.form.id == 0 { "Nuova tabella" } else { "Tabella" }).strong());
+            ui.label(RichText::new(if st.form.id == 0 { "Nuova tabella" } else { "Tabella" }).strong().family(tema::grassetto_famiglia()));
             grid_scheda("g_tab").show(ui, |ui| {
                 campo_pieno(ui, "Codice * (es. A)", &mut st.form.codice);
                 campo_pieno(ui, "Nome * (es. Proprietà generale)", &mut st.form.nome);

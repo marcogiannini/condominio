@@ -27,7 +27,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
 
     elenco::riquadro(ui, |ui| {
-        ui.label(RichText::new("Importa estratto conto (CSV)").strong());
+        ui.label(RichText::new("Importa estratto conto (CSV)").strong().family(tema::grassetto_famiglia()));
         ui.label("Il file deve avere data, descrizione e importo (o colonne dare/avere). Separatore «;» o «,», date GG/MM/AAAA o AAAA-MM-GG. I movimenti già importati non vengono duplicati.");
         ui.horizontal(|ui| {
             ui.label("Conto");

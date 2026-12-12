@@ -82,7 +82,7 @@ impl Agg {
     pub fn pulsante(&mut self, ui: &mut egui::Ui) {
         let Some(n) = &self.novita else { return };
         let t = format!("⬇  Aggiornamento disponibile · {}", n.ultima.tag);
-        let b = egui::Button::new(RichText::new(t).strong().color(Color32::from_rgb(0x1B, 0x1B, 0x1B))).fill(pal().arancio).rounding(12.0).min_size(egui::vec2(0.0, 34.0));
+        let b = egui::Button::new(RichText::new(t).strong().family(super::tema::grassetto_famiglia()).color(Color32::from_rgb(0x1B, 0x1B, 0x1B))).fill(pal().arancio).rounding(12.0).min_size(egui::vec2(0.0, 34.0));
         if ui.add(b).on_hover_text("Leggi le novità e aggiorna").clicked() {
             self.finestra = true;
         }
@@ -103,14 +103,14 @@ impl Agg {
         let occupato = self.corso.as_ref().map(|c| c.lock().unwrap().fine.is_none()).unwrap_or(false);
         egui::Window::new("Nuova versione di Amministrabile").open(&mut aperta).collapsible(false).resizable(true).default_width(560.0).default_height(460.0).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
             let attuale = aggiorna::versione_corrente().map(|n| format!("versione 1.0.{n}")).unwrap_or_else(|| "compilazione locale".into());
-            ui.label(RichText::new(format!("Disponibile la versione {}", n.ultima.tag.trim_start_matches('v'))).size(18.0).strong().color(p.accento));
+            ui.label(RichText::new(format!("Disponibile la versione {}", n.ultima.tag.trim_start_matches('v'))).size(18.0).strong().family(super::tema::grassetto_famiglia()).color(p.accento));
             ui.label(RichText::new(format!("Stai usando la {attuale}. Ecco cosa c'è di nuovo:").replace("la compilazione", "una compilazione")).color(p.muto));
             ui.add_space(6.0);
             egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
                 for v in &n.elenco {
                     if n.elenco.len() > 1 {
                         ui.add_space(4.0);
-                        ui.label(RichText::new(format!("Versione {}", v.tag.trim_start_matches('v'))).strong());
+                        ui.label(RichText::new(format!("Versione {}", v.tag.trim_start_matches('v'))).strong().family(super::tema::grassetto_famiglia()));
                     }
                     let mut visto = false;
                     for riga in v.note.lines() {
@@ -125,7 +125,7 @@ impl Agg {
                                 ui.label(t);
                             });
                         } else {
-                            ui.label(RichText::new(r.trim_start_matches('#').trim()).strong());
+                            ui.label(RichText::new(r.trim_start_matches('#').trim()).strong().family(super::tema::grassetto_famiglia()));
                         }
                     }
                     if !visto {
@@ -146,13 +146,13 @@ impl Agg {
                         ui.add(egui::ProgressBar::new(f).show_percentage().text(format!("Scarico… {:.1} MB", s.scaricati as f64 / 1e6)));
                     }
                     Some(Esito::Riavvia) => {
-                        ui.label(RichText::new("Aggiornamento pronto: il programma si riavvia.").color(Color32::from_rgb(0x2E, 0x8B, 0x57)).strong());
+                        ui.label(RichText::new("Aggiornamento pronto: il programma si riavvia.").color(Color32::from_rgb(0x2E, 0x8B, 0x57)).strong().family(super::tema::grassetto_famiglia()));
                     }
                     Some(Esito::Manuale(m)) => {
-                        ui.label(RichText::new(m).color(Color32::from_rgb(0x2E, 0x8B, 0x57)).strong());
+                        ui.label(RichText::new(m).color(Color32::from_rgb(0x2E, 0x8B, 0x57)).strong().family(super::tema::grassetto_famiglia()));
                     }
                     Some(Esito::Errore(e)) => {
-                        ui.label(RichText::new(format!("Aggiornamento non riuscito: {e}")).color(Color32::from_rgb(0xC0, 0x39, 0x2B)).strong());
+                        ui.label(RichText::new(format!("Aggiornamento non riuscito: {e}")).color(Color32::from_rgb(0xC0, 0x39, 0x2B)).strong().family(super::tema::grassetto_famiglia()));
                     }
                 }
             }

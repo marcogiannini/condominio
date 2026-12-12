@@ -84,7 +84,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         return;
     }
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Condòmino").strong());
+        ui.label(RichText::new("Condòmino").strong().family(tema::grassetto_famiglia()));
         let prima = st.persona;
         scegli(ui, "inc_p", &mut st.persona, &persone, "");
         if prima != st.persona {
@@ -114,9 +114,9 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         ui.separator();
         ui.label(format!("Versato: {}", format_eur(sit.versato)));
         ui.separator();
-        ui.label(RichText::new(format!("Residuo: {}", format_eur(sit.residuo))).strong().color(if sit.residuo > 0 { ARANCIO } else { VERDE }));
+        ui.label(RichText::new(format!("Residuo: {}", format_eur(sit.residuo))).strong().family(tema::grassetto_famiglia()).color(if sit.residuo > 0 { ARANCIO } else { VERDE }));
         ui.separator();
-        ui.label(RichText::new(format!("Salvadanaio: {}", format_eur(sit.salvadanaio))).strong());
+        ui.label(RichText::new(format!("Salvadanaio: {}", format_eur(sit.salvadanaio))).strong().family(tema::grassetto_famiglia()));
     });
     ui.separator();
     ui.horizontal(|ui| {
@@ -176,7 +176,7 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
     });
     ui.add_space(4.0);
     elenco::riquadro(ui, |ui| {
-        ui.label(RichText::new(format!("Salvadanaio disponibile: {}", format_eur(wallet))).strong());
+        ui.label(RichText::new(format!("Salvadanaio disponibile: {}", format_eur(wallet))).strong().family(tema::grassetto_famiglia()));
         ui.horizontal(|ui| {
             ui.label("Credito da compensare con questo incasso (€):");
             ui.add(egui::TextEdit::singleline(&mut st.usa).desired_width(100.0).hint_text("0,00"));
@@ -254,7 +254,7 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
     let imp = c.db.anteprima_imputazione(&base, disponibile).unwrap_or_default();
     let accessori = imp.totale_accessori();
     if disponibile > 0 && accessori > 0 {
-        ui.label(RichText::new("Spese e interessi di mora (imputati per primi)").strong());
+        ui.label(RichText::new("Spese e interessi di mora (imputati per primi)").strong().family(tema::grassetto_famiglia()));
         for (_, d, x) in &imp.spese {
             ui.label(format!("  {}: {}", d, format_eur(*x)));
         }
@@ -309,7 +309,7 @@ fn registra_corpo(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, pers: i64, conti: &[
         );
         distribuzione = Some(v);
     } else if disponibile > 0 {
-        ui.label(RichText::new("Anteprima imputazione al capitale").strong());
+        ui.label(RichText::new("Anteprima imputazione al capitale").strong().family(tema::grassetto_famiglia()));
         for (r, a) in &imp.capitale {
             ui.label(format!("  {} rata {} del {}: {} (residuo {})", r.piano, r.numero, data_it(&r.scadenza), format_eur(*a), format_eur(r.residuo() - a)));
         }
@@ -497,7 +497,7 @@ fn multipla(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, persone: &[(i64, String)],
         if ui.button("+ Riga").clicked() {
             st.righe_multi.push(RigaMulti::default());
         }
-        ui.label(RichText::new(format!("Totale: {}", format_eur(totale))).strong());
+        ui.label(RichText::new(format!("Totale: {}", format_eur(totale))).strong().family(tema::grassetto_famiglia()));
     });
     ui.add_space(6.0);
     if elenco::primario(ui, "Registra tutti i versamenti") {

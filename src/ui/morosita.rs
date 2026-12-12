@@ -63,7 +63,7 @@ fn scadute(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.horizontal(|ui| {
         let cap: Cents = v.iter().map(|r| r.residuo).sum();
         let int: Cents = v.iter().map(|r| r.interessi).sum();
-        ui.label(RichText::new(format!("Capitale scaduto: {}  ·  interessi di mora: {}  ·  totale: {}", format_eur(cap), format_eur(int), format_eur(cap + int))).strong());
+        ui.label(RichText::new(format!("Capitale scaduto: {}  ·  interessi di mora: {}  ·  totale: {}", format_eur(cap), format_eur(int), format_eur(cap + int))).strong().family(tema::grassetto_famiglia()));
         if ui.button("Stampa").clicked() {
             match c.db.html_morosita(c.cond, oggi) {
                 Ok(h) => apri_html(c, "morosita", &h),
@@ -122,7 +122,7 @@ fn solleciti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     for (i, s) in lista.iter().enumerate() {
         elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&s.persona).strong());
+                ui.label(RichText::new(&s.persona).strong().family(tema::grassetto_famiglia()));
                 ui.label(format!("capitale {} + interessi {} = {}  ·  ritardo massimo {} gg  ·  {} rate", format_eur(s.capitale), format_eur(s.interessi), format_eur(s.totale()), s.giorni_max, s.rate.len()));
             });
             ui.horizontal(|ui| {
@@ -170,7 +170,7 @@ fn solleciti(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
     if let Some((_, oggetto, corpo)) = &st.anteprima {
         ui.separator();
-        ui.label(RichText::new(oggetto).strong());
+        ui.label(RichText::new(oggetto).strong().family(tema::grassetto_famiglia()));
         ui.add(egui::TextEdit::multiline(&mut corpo.clone()).desired_rows(16).desired_width(f32::INFINITY));
         if ui.button("Chiudi anteprima").clicked() {
             st.anteprima = None;

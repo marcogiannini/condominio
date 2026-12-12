@@ -100,7 +100,7 @@ fn confronto(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, es: i64) {
         ui.end_row();
         for r in righe.iter().filter(|r| !nascosta(r)) {
             let t = format!("{}{} {}", if r.parent_id.is_some() { "    " } else { "" }, r.codice, r.descrizione);
-            ui.label(if r.parent_id.is_none() { RichText::new(t).strong() } else { RichText::new(t) });
+            ui.label(if r.parent_id.is_none() { RichText::new(t).strong().family(tema::grassetto_famiglia()) } else { RichText::new(t) });
             ui.label(format_eur(r.preventivo));
             ui.label(format_eur(r.consuntivo));
             let s = r.scostamento();
@@ -153,7 +153,7 @@ fn riparto(c: &mut Ctx, st: &mut Stato, ui: &mut Ui, es: i64) {
         ui.separator();
         let nome = quote.iter().find(|q| q.persona_id == p).map(|q| q.persona.clone()).unwrap_or_default();
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Bilancio individuale – {}", nome)).strong());
+            ui.label(RichText::new(format!("Bilancio individuale – {}", nome)).strong().family(tema::grassetto_famiglia()));
             if ui.button("Stampa").clicked() {
                 match c.db.html_individuale(es, p) {
                     Ok(h) => apri_html(c, "bilancio_individuale", &h),

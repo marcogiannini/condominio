@@ -160,7 +160,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 egui::Frame::group(ui.style()).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Esercizio ordinario").strong());
+                        ui.label(RichText::new("Esercizio ordinario").strong().family(tema::grassetto_famiglia()));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             for (nome, stato) in [("Chiuso", "chiuso"), ("Aperto", "aperto")] {
                                 if ui.selectable_label(es.stato == stato, nome).clicked() && es.stato != stato {

@@ -34,8 +34,8 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
                 Gravita::Ok => (VERDE, "OK"),
             };
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(tag).color(col).strong());
-                ui.label(RichText::new(x.riferimento).strong());
+                ui.label(RichText::new(tag).color(col).strong().family(tema::grassetto_famiglia()));
+                ui.label(RichText::new(x.riferimento).strong().family(tema::grassetto_famiglia()));
                 ui.label(&x.messaggio);
             });
         }

@@ -44,7 +44,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             .collect()
     });
     ui.add_space(6.0);
-    ui.label(RichText::new("Scegli il condominio").strong().size(22.0));
+    ui.label(RichText::new("Scegli il condominio").strong().family(tema::grassetto_famiglia()).size(22.0));
     ui.label(RichText::new("Seleziona quello su cui lavorare: tutte le altre schermate si riferiranno a lui.").color(p.muto));
     ui.add_space(14.0);
 

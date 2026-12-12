@@ -85,7 +85,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.add_space(8.0);
     match st.tab {
         0 => {
-            ui.label(RichText::new(if st.form.id == 0 { "Nuova persona" } else { "Persona" }).strong());
+            ui.label(RichText::new(if st.form.id == 0 { "Nuova persona" } else { "Persona" }).strong().family(tema::grassetto_famiglia()));
             grid_scheda("g_persona").show(ui, |ui| {
                 campo_pieno(ui, "Cognome / Rag. sociale *", &mut st.form.cognome);
                 campo_pieno(ui, "Nome", &mut st.form.nome);
@@ -143,7 +143,7 @@ fn scheda(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
             }
             grid_scheda("g_pos").show(ui, |ui| {
                 for (k, u, ruolo, quota) in righe {
-                    ui.label(RichText::new(k).strong());
+                    ui.label(RichText::new(k).strong().family(tema::grassetto_famiglia()));
                     ui.label(format!("unità {} – {} ({:.2}%)", u, ruolo, quota as f64 / 10_000.0));
                     ui.end_row();
                 }

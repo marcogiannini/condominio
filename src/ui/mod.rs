@@ -227,7 +227,7 @@ pub fn scegli_str(ui: &mut Ui, id: &str, corrente: &mut String, opzioni: &[&str]
 
 pub fn titolo(ui: &mut Ui, t: &str) {
     ui.add_space(4.0);
-    ui.label(RichText::new(t).size(20.0).strong());
+    ui.label(RichText::new(t).size(20.0).strong().family(tema::grassetto_famiglia()));
     ui.add_space(4.0);
 }
 
@@ -539,7 +539,7 @@ impl App {
     fn benvenuto(&mut self, ui: &mut Ui) {
         ui.add_space(40.0);
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new("Benvenuto nel gestionale condominiale").size(26.0).strong());
+            ui.label(RichText::new("Benvenuto nel gestionale condominiale").size(26.0).strong().family(tema::grassetto_famiglia()));
             ui.add_space(8.0);
             ui.label("Crea il primo condominio per iniziare. I dati restano sul tuo computer.");
             ui.add_space(12.0);
@@ -710,12 +710,12 @@ impl App {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         ui.label(RichText::new(gruppo.nome).size(11.5).color(p.muto));
-                        ui.label(RichText::new(vista).strong().size(22.0).color(p.su_barra));
+                        ui.label(RichText::new(vista).strong().family(tema::grassetto_famiglia()).size(22.0).color(p.su_barra));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let agg = &mut self.agg;
                         let t = if scuro { "☀  Tema chiaro" } else { "🌙  Tema scuro" };
-                        let b = egui::Button::new(RichText::new(t).size(13.0).strong().color(p.testo)).fill(p.pannello).stroke(egui::Stroke::new(1.0_f32, p.bordo)).rounding(12.0).min_size(egui::vec2(0.0, 34.0));
+                        let b = egui::Button::new(RichText::new(t).size(13.0).strong().family(tema::grassetto_famiglia()).color(p.testo)).fill(p.pannello).stroke(egui::Stroke::new(1.0_f32, p.bordo)).rounding(12.0).min_size(egui::vec2(0.0, 34.0));
                         if ui.add(b).on_hover_text("Passa dal tema chiaro a quello scuro e viceversa").clicked() {
                             cambia = true;
                         }
@@ -767,7 +767,7 @@ impl App {
         let mut chiudi = false;
         egui::TopBottomPanel::bottom("messaggi").frame(egui::Frame::none().fill(pal().sfondo).inner_margin(egui::Margin::symmetric(8.0, 3.0)).stroke(egui::Stroke::new(1.0_f32, col))).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&m.testo).color(col).strong());
+                ui.label(RichText::new(&m.testo).color(col).strong().family(tema::grassetto_famiglia()));
                 if ui.small_button("x").clicked() {
                     chiudi = true;
                 }
@@ -796,7 +796,7 @@ impl App {
                 };
             }
             if !ris.is_empty() {
-                ui.label(RichText::new(ris.as_str()).size(18.0).strong());
+                ui.label(RichText::new(ris.as_str()).size(18.0).strong().family(tema::grassetto_famiglia()));
             }
         });
         if !aperta {
@@ -813,7 +813,7 @@ impl App {
             egui::Window::new("Condominio ed esercizio di lavoro").open(&mut aperta).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
                 ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Condomìni").strong());
+                        ui.label(RichText::new("Condomìni").strong().family(tema::grassetto_famiglia()));
                         for c in &self.condomini {
                             if ui.selectable_label(self.cond == Some(c.id), &c.nome).clicked() {
                                 cambia_cond = Some(c.id);
@@ -822,7 +822,7 @@ impl App {
                     });
                     ui.separator();
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Esercizi").strong());
+                        ui.label(RichText::new("Esercizi").strong().family(tema::grassetto_famiglia()));
                         if let Some(c) = self.cond {
                             for e in self.db.elenco_esercizi(c).unwrap_or_default() {
                                 if ui.selectable_label(self.esercizio == Some(e.id), format!("{} ({})", e.nome, e.stato)).clicked() {
@@ -851,16 +851,16 @@ impl App {
         if self.guida {
             let mut aperta = true;
             egui::Window::new("Guida rapida").open(&mut aperta).collapsible(false).default_width(520.0).show(ctx, |ui| {
-                ui.label(RichText::new("Come ci si muove").strong());
+                ui.label(RichText::new("Come ci si muove").strong().family(tema::grassetto_famiglia()));
                 ui.label("• La barra dei pulsanti in alto sceglie l'area di lavoro (Agenda, Condomìni, Unità, Tabelle, Conti, Rate, Movimenti, Attività, Parti comuni, Assemblee, Persone, Fornitori, Pubblica). Se l'area ha più viste, compaiono come schede sopra l'elenco.");
                 ui.label("• Ogni area ha a sinistra l'elenco, a destra la scheda della riga selezionata e in basso le azioni (Nuovo, Elimina, Excel…).");
                 ui.label("• Il condominio e l'esercizio di lavoro si scelgono in «Condomìni» cliccando la riga (F2 apre il selettore rapido); sono indicati nel titolo della finestra.");
                 ui.label("• I menu File, Preventivo, Consuntivo, Comunicazioni, Fisco e Strumenti raggiungono le stesse schermate e le stampe.");
                 ui.add_space(6.0);
-                ui.label(RichText::new("Ciclo di lavoro tipico").strong());
+                ui.label(RichText::new("Ciclo di lavoro tipico").strong().family(tema::grassetto_famiglia()));
                 ui.label("1. Condomìni (nuovo condominio ed esercizio) → Unità → Persone → Tabelle millesimali.\n2. Conti: preventivo per voce, riparti sulle tabelle.\n3. Rate: piano con delibera, poi Movimenti → Versamento rate.\n4. Movimenti → Fatture / Gestione; Banca per la riconciliazione.\n5. Consuntivo: bilancio, riparto individuale, conguaglio.\n6. Fisco: F24, CU e 770. Assemblee e verbali dal pulsante Assemblee.");
                 ui.add_space(6.0);
-                ui.label(RichText::new("Scorciatoie").strong());
+                ui.label(RichText::new("Scorciatoie").strong().family(tema::grassetto_famiglia()));
                 ui.label("F1 questa guida · F2 cambia condominio/esercizio · Esc chiude le finestre di servizio");
             });
             if !aperta || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {

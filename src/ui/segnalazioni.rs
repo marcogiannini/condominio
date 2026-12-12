@@ -97,8 +97,8 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         let aperto = st.aperto == Some(t.id);
         elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(PRIORITA.get(t.priorita as usize).copied().unwrap_or("?")).color(colore_priorita(t.priorita)).strong());
-                ui.label(RichText::new(&t.titolo).strong());
+                ui.label(RichText::new(PRIORITA.get(t.priorita as usize).copied().unwrap_or("?")).color(colore_priorita(t.priorita)).strong().family(tema::grassetto_famiglia()));
+                ui.label(RichText::new(&t.titolo).strong().family(tema::grassetto_famiglia()));
                 ui.label(format!("· {} · {}", t.stato, t.segnalante));
                 ui.label(RichText::new(format!("aperta il {}", t.creato_il.get(..10).map(data_it).unwrap_or_default())).small());
                 if mini(ui, if aperto { "Chiudi dettaglio" } else { "Dettaglio" }) {

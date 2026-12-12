@@ -109,7 +109,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
         elenco::riquadro(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("[{}]", nome_tipo(&p.tipo))).small());
-                ui.label(RichText::new(&p.titolo).strong());
+                ui.label(RichText::new(&p.titolo).strong().family(tema::grassetto_famiglia()));
                 ui.label(format!("· {}", p.stato.replace('_', " ")));
                 if p.importo != 0 {
                     ui.label(format!("· {}", format_eur(p.importo)));

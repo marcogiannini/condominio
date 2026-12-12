@@ -13,7 +13,7 @@ pub struct Stato {
 pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     titolo(ui, "Impostazioni e Backup");
 
-    ui.label(RichText::new("Dimensione dei caratteri").strong());
+    ui.label(RichText::new("Dimensione dei caratteri").strong().family(tema::grassetto_famiglia()));
     ui.horizontal(|ui| {
         let mut z = ui.ctx().zoom_factor();
         let prima = z;
@@ -29,7 +29,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.label(RichText::new("Puoi anche usare Ctrl + e Ctrl − (Cmd su Mac). Il valore viene ricordato.").small());
     ui.separator();
 
-    ui.label(RichText::new("Studio / amministratore").strong());
+    ui.label(RichText::new("Studio / amministratore").strong().family(tema::grassetto_famiglia()));
     let studio = st.studio.get_or_insert_with(|| c.db.leggi_imp("studio"));
     ui.horizontal(|ui| {
         ui.label("Nome mostrato nell'Agenda");
@@ -41,7 +41,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     });
     ui.separator();
 
-    ui.label(RichText::new("Dati").strong());
+    ui.label(RichText::new("Dati").strong().family(tema::grassetto_famiglia()));
     if let Some(p) = &c.db.percorso {
         ui.label(format!("Database: {}", p.display()));
     }
@@ -58,7 +58,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     ui.label(RichText::new("Per un backup completo copia anche la cartella dell'archivio documenti.").small());
 
     ui.separator();
-    ui.label(RichText::new("Server e-mail (SMTP) per le comunicazioni").strong());
+    ui.label(RichText::new("Server e-mail (SMTP) per le comunicazioni").strong().family(tema::grassetto_famiglia()));
     if st.smtp.is_none() {
         let cfg = c.db.carica_smtp();
         st.porta = cfg.porta.to_string();
@@ -91,7 +91,7 @@ pub fn mostra(c: &mut Ctx, st: &mut Stato, ui: &mut Ui) {
     }
 
     ui.separator();
-    ui.label(RichText::new("Zona pericolosa").strong().color(ROSSO));
+    ui.label(RichText::new("Zona pericolosa").strong().family(tema::grassetto_famiglia()).color(ROSSO));
     ui.checkbox(&mut st.conferma_elimina, "Voglio eliminare il condominio selezionato con tutti i suoi dati");
     ui.add_enabled_ui(st.conferma_elimina, |ui| {
         if ui.button(RichText::new(format!("Elimina «{}»", c.cond_nome)).color(ROSSO)).clicked() {
