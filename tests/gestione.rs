@@ -411,3 +411,29 @@ fn import_fattura_xml_crea_fornitore_registra_e_salta_note_di_credito() {
     assert!(estrai_xml(&p7m).unwrap().ends_with("FatturaElettronica>"));
     assert!(estrai_xml(b"\x00\x01 niente").is_err());
 }
+
+#[test]
+fn ritenuta_indicata_a_mano_sulla_fattura() {
+    let s = scenario();
+    let forn = s.db.salva_fornitore(&Fornitore { condominio_id: s.cond, ragione_sociale: "Idraulico".into(), regime_ritenuta: "nessuna".into(), ..Default::default() }).unwrap();
+    let n = NuovaFattura {
+        condominio_id: s.cond,
+        esercizio_id: s.es,
+        fornitore_id: forn,
+        voce_id: Some(s.voce),
+        numero: "R1".into(),
+        data: "2026-03-01".into(),
+        descrizione: "lavori".into(),
+        imponibile: 50_000,
+        iva: 11_000,
+    };
+    let id = s.db.registra_fattura_con_ritenuta(&n, Some(10_000)).unwrap();
+    s.db.paga_fattura(id, "2026-03-05", s.cc).unwrap();
+    let f = s.db.elenco_fatture(s.cond, Some(s.es)).unwrap().into_iter().find(|f| f.id == id).unwrap();
+    assert_eq!(f.ritenuta, 10_000);
+    // al fornitore va il totale meno la ritenuta
+    assert_eq!(f.netto_a_pagare(), 61_000 - 10_000);
+    // una ritenuta superiore all'imponibile è rifiutata
+    let n2 = NuovaFattura { numero: "R2".into(), ..n };
+    assert!(s.db.registra_fattura_con_ritenuta(&n2, Some(60_000)).is_err());
+}

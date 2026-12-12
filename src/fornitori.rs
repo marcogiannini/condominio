@@ -188,6 +188,11 @@ impl Db {
     }
 
     pub fn registra_fattura(&self, n: &NuovaFattura) -> Result<i64> {
+        self.registra_fattura_con_ritenuta(n, None)
+    }
+
+    /// Come `registra_fattura`, ma con ritenuta d'acconto indicata a mano (percentuale diversa da quella del regime del fornitore).
+    pub fn registra_fattura_con_ritenuta(&self, n: &NuovaFattura, ritenuta: Option<Cents>) -> Result<i64> {
         self.esercizio_modificabile(n.esercizio_id)?;
         if n.numero.trim().is_empty() {
             bail!("Numero fattura obbligatorio");
@@ -211,7 +216,11 @@ impl Db {
         if dup > 0 {
             bail!("Fattura già registrata per questo fornitore (stesso numero e anno)");
         }
-        let rit = calcola_ritenuta(&regime, n.imponibile);
+        let rit = match ritenuta {
+            Some(r) if r >= 0 && r <= n.imponibile => r,
+            Some(_) => bail!("Ritenuta non valida"),
+            None => calcola_ritenuta(&regime, n.imponibile),
+        };
         self.atomico(|db| {
             db.conn.execute(
                 "INSERT INTO fattura(condominio_id,esercizio_id,fornitore_id,voce_id,numero,data,descrizione,imponibile_cents,iva_cents,ritenuta_cents)
